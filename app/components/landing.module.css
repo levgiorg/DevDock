@@ -2021,3 +2021,41 @@
 .hostMemoryHover span:last-child { flex-shrink: 0; font-family: ui-monospace, monospace; color: #ebebf566; }
 .memorySegment[data-available]::after { background: #ffffff0d; }
 .memorySegment[data-available][data-focused='true']::after { background: #ffffff33; }
+
+.statsButton { position: absolute; inset-inline-end: 0; white-space: nowrap; padding-inline: 2px; }
+.statsButton > svg { flex: none; }
+
+.statsGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+.statsCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 9px;
+  background: #f5f5f70e;
+  color: #ebebf599;
+  font-size: 11px;
+}
+.statsCard:last-child { grid-column: span 2; }
+.statsCard h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 2px;
+  color: #f5f5f7;
+  font-size: 13px;
+  font-weight: 500;
+}
+.statsValue {
+  color: #f5f5f7;
+  font: 500 25px/1.15 ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  letter-spacing: -0.035em;
+}
+.statsTrend { width: 100%; height: 18px; }
+.statsRate { display: flex; justify-content: space-between; gap: 4px; }
+.statsRate strong { color: #f5f5f7; font: 11px ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+.statsPower { display: flex; align-items: baseline; gap: 10px; }
+.statsMeter { height: 5px; background: #ffffff0d; border-radius: 5px; margin-block: 6.5px; }
+.statsMeter span { display: block; height: 100%; background: #b599f0; border-radius: inherit; }
+.statsFoot { padding: 16px; text-align: center; color: #ebebf566; font-size: 11px; }

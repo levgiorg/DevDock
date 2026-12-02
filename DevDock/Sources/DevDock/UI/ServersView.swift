@@ -18,16 +18,15 @@ struct ServersView: View {
     @State private var heldOrder: [Int]?
     @State private var selection: Set<Int> = []
     @State private var selectionIdentities: [Int: String] = [:]
-    @State private var showingHistory = false
-    @State private var showingSessions = false
+    private enum Page { case home, history, sessions, stats }
+    @State private var page: Page = .home
     @State private var memoryFocus: String?
 
     init(monitor: ServerMonitor, startCleaning: Bool = false, showingHistory: Bool = false, showingSessions: Bool = false, openServer: @escaping (Server) -> Void, openSettings: @escaping () -> Void) {
         self.monitor = monitor
         self.openServer = openServer
         self.openSettings = openSettings
-        _showingHistory = State(initialValue: showingHistory)
-        _showingSessions = State(initialValue: showingSessions)
+        _page = State(initialValue: showingSessions ? .sessions : showingHistory ? .history : .home)
         _mode = State(initialValue: startCleaning ? .cleanUp : nil)
         let selected = startCleaning ? Self.suggestedSelection(monitor) : []
         _selection = State(initialValue: selected)
@@ -36,7 +35,12 @@ struct ServersView: View {
 
     var body: some View {
         Group {
-            if showingSessions { sessionsPage } else if showingHistory { historyPage } else { homePage }
+            switch page {
+            case .home: homePage
+            case .history: historyPage
+            case .sessions: sessionsPage
+            case .stats: MacStatsView { page = .home }
+            }
         }
         .onChange(of: hoveredRow != nil) { _, holding in
             heldOrder = holding ? visibleServers.map(\.port) : nil
@@ -46,7 +50,7 @@ struct ServersView: View {
     private var homePage: some View {
         VStack(spacing: 0) {
             if monitor.runningServers.isEmpty && mode == nil {
-                PageHeader(title: "Servers").padding(Theme.inset)
+                serversHeader.padding(Theme.inset)
             } else {
                 summary
             }
@@ -100,7 +104,7 @@ struct ServersView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PageHeader(title: mode == .cleanUp ? "Clean up" : mode == .pause ? "Pause multiple" : "Servers")
+            serversHeader
             if mode == nil {
                 let breakdown = HostMemoryBreakdown(servers: monitor.runningServers, system: monitor.systemMemory, apps: monitor.otherApps)
                 Text("Mac memory used").font(Theme.caption).foregroundStyle(Theme.text2)
@@ -201,7 +205,7 @@ struct ServersView: View {
 
     private var historyPage: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Stopped services", back: { showingHistory = false })
+            PageHeader(title: "Stopped services", back: { page = .home })
                 .padding(Theme.inset)
             SectionDivider()
             if monitor.stoppedServiceCount == 0 {
@@ -249,7 +253,7 @@ struct ServersView: View {
 
     private var sessionsPage: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Sessions", back: { showingSessions = false }).padding(Theme.inset)
+            PageHeader(title: "Sessions", back: { page = .home }).padding(Theme.inset)
             SectionDivider()
             if monitor.activeSessions.isEmpty {
                 VStack(spacing: 12) {
@@ -283,7 +287,7 @@ struct ServersView: View {
     }
 
     private var sessionsButton: some View {
-        Button { showingSessions = true } label: {
+        Button { page = .sessions } label: {
             HStack(spacing: 6) {
                 Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 14))
                 if monitor.runningServers.isEmpty {
@@ -307,7 +311,7 @@ struct ServersView: View {
         Button {
             hoveredRow = nil
             heldOrder = nil
-            showingHistory = true
+            page = .history
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .medium))
@@ -323,6 +327,31 @@ struct ServersView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Show stopped services")
         .help("Show stopped containers and previously seen hosts")
+    }
+
+    private var serversHeader: some View {
+        PageHeader(title: mode == .cleanUp ? "Clean up" : mode == .pause ? "Pause multiple" : "Servers")
+            .overlay(alignment: .trailing) {
+                if mode == nil { statsButton }
+            }
+    }
+
+    private var statsButton: some View {
+        Button {
+            hoveredRow = nil
+            heldOrder = nil
+            page = .stats
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "waveform.path").font(.system(size: 14, weight: .medium))
+                Text("Mac Stats").font(Theme.bodyMedium)
+            }
+            .foregroundStyle(Theme.text2)
+            .frame(minHeight: 26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Monitor this Mac")
     }
 
     // MARK: - Footer

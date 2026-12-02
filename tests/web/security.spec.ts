@@ -169,3 +169,26 @@ test('port lookup works in the terminal section', async ({ page }, testInfo) => 
   await expect(terminal).toContainText(':3000')
   await page.screenshot({path: `.context/review-${testInfo.project.name}-port-lookup.png`, animations: 'disabled'})
 })
+
+test('Mac Stats shows sample system metrics and returns to servers', async ({ page }, testInfo) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.goto('/guides')
+  await page.getByRole('button', { name: 'Try DevDock' }).click()
+  const demo = page.getByRole('dialog', { name: 'DevDock demo' })
+  await demo.getByRole('button', { name: 'Mac Stats' }).click()
+  for (const name of ['CPU', 'Memory', 'Disk', 'Network', 'Energy']) {
+    await expect(demo.getByRole('heading', { name, exact: true })).toBeVisible()
+  }
+  await expect(demo).toContainText('Live updates in the native app')
+  const panel = await demo.boundingBox()
+  const viewport = page.viewportSize()!
+  expect(panel!.x).toBeGreaterThanOrEqual(0)
+  expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width)
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height)
+  await demo.screenshot({ path: `.context/mac-stats-${testInfo.project.name}.png`, animations: 'disabled' })
+  await demo.getByRole('button', { name: 'Back to servers' }).click()
+  await expect(demo.getByRole('button', { name: 'Mac Stats' })).toBeVisible()
+  expect(errors).toEqual([])
+})

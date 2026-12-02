@@ -22,7 +22,7 @@ ps -o pid=,rss=,command= -g $(ps -o pgid= -p $pid) \
          END { printf "Total  %7.0f MB\n", total/1024 }'
 ```
 
-`rss` is resident memory, which is close enough to spot a problem. Activity Monitor’s Memory column shows each process’s *footprint*, which is a better measure of what the process costs your Mac and usually a little higher.
+`rss` is resident memory, which is close enough to spot a problem. Activity Monitor’s Memory column shows each process’s *footprint*, which is a better measure of what the process costs your Mac and usually a little higher. In DevDock, open **Mac Stats** from Servers to check whole-Mac memory while you investigate an individual server.
 
 ## Normal growth or a leak?
 

@@ -5,6 +5,7 @@ import styles from './landing.module.css'
 import { AMBER, BackIcon, Chevron, ClaudeIcon, CodexIcon, Colon, ContainerIcon, DotGrid, HistoryIcon, SessionsIcon, OpenIcon, PauseIcon, PlayIcon, ServiceIcon } from './icons'
 import { type AppLanguageCode, type Localizer, localizer } from './languages'
 import { GET_IT, TERMINAL } from './sections'
+import { MacStatsDashboard, StatsIcon } from './MacStats'
 import {
   type Agent,
   type Server,
@@ -29,7 +30,7 @@ import {
 // A working copy of the DevDock popover. Scrolling picks the view for each
 // section; clicking around works like the real app until the next section.
 
-type View = { name: 'sessions' } | { name: 'history' } | { name: 'list' } | { name: 'detail'; port: string } | { name: 'cleanUp' } | { name: 'pauseMany' }
+type View = { name: 'stats' } | { name: 'sessions' } | { name: 'history' } | { name: 'list' } | { name: 'detail'; port: string } | { name: 'cleanUp' } | { name: 'pauseMany' }
 
 const SECTION_VIEWS: View[] = [
   { name: 'list' },
@@ -182,7 +183,7 @@ export function AppPopover({ demo, language = 'en' }: { demo: Demo; language?: A
   const { view, direction } = demo
   const l = localizer(language)
   const key =
-    view.name === 'sessions' ? 'sessions' : view.name === 'history' ? 'history' : view.name === 'detail'
+    view.name === 'stats' || view.name === 'sessions' || view.name === 'history' ? view.name : view.name === 'detail'
       ? `detail-${view.port}`
       : demo.running.length
         ? 'list'
@@ -190,6 +191,10 @@ export function AppPopover({ demo, language = 'en' }: { demo: Demo; language?: A
 
   let content: ReactNode
   if (view.name === 'detail') content = <DetailView demo={demo} server={[...demo.running, ...demo.stopped].find((s) => s.port === view.port)!} l={l} />
+  else if (view.name === 'stats') content = <>
+    <div className={styles.emptyHead}><Header title="Mac Stats" onBack={() => demo.go({ name: 'list' }, -1)} backLabel="Back to servers" /></div>
+    <MacStatsDashboard />
+  </>
   else if (view.name === 'sessions') content = <SessionsView demo={demo} />
   else if (view.name === 'history') content = <HistoryView demo={demo} />
   else content = <ListView demo={demo} l={l} />
@@ -209,7 +214,7 @@ export function AppPopover({ demo, language = 'en' }: { demo: Demo; language?: A
   )
 }
 
-function Header({ title, onBack, backLabel }: { title: string; onBack?: () => void; backLabel?: string }) {
+function Header({ title, onBack, backLabel, trailing }: { title: string; onBack?: () => void; backLabel?: string; trailing?: ReactNode }) {
   return (
     <div className={styles.popTitleRow}>
       <span className={styles.popTitle}>{title}</span>
@@ -218,6 +223,7 @@ function Header({ title, onBack, backLabel }: { title: string; onBack?: () => vo
           <BackIcon />
         </button>
       )}
+      {trailing}
     </div>
   )
 }
@@ -272,7 +278,11 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
   return (
     <>
       <div className={!demo.running.length && !selecting ? styles.emptyHead : styles.popHead}>
-        <Header title={l.text(cleaning ? 'Clean up' : pausing ? 'Pause multiple' : 'Servers')} />
+        <Header title={l.text(cleaning ? 'Clean up' : pausing ? 'Pause multiple' : 'Servers')} trailing={!selecting && (
+          <button type="button" className={`${styles.historyButton} ${styles.statsButton}`} title="Monitor this Mac" onClick={() => demo.go({ name: 'stats' }, 1)}>
+            <StatsIcon />Mac Stats
+          </button>
+        )} />
         {(demo.running.length > 0 || selecting) && <>
           {!selecting && <span className={`${styles.caption} ${styles.t2}`}>Mac memory used</span>}
           <div className={styles.popDisplay}>

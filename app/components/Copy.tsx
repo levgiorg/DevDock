@@ -73,7 +73,7 @@ export function SectionCopy({ index, stars }: { index: number; stars: number | n
         <div className={styles.copy}>
           <h1 className={styles.headline}>Every dev server on your Mac, in the menu bar.</h1>
           <p className={styles.body}>
-            See the branch, agent session, and resource usage for each active listener. Review and stop a service when you’re done with it. Open history for stopped containers and previous hosts, or hover over the memory bar for a breakdown of Mac memory use.
+            See each listener’s branch, agent session, and resource usage. Review and stop services when you’re done. Open Mac Stats for live CPU, memory, energy, disk, and network readings.
           </p>
           <Cta stars={stars} location="hero" />
         </div>

@@ -50,10 +50,11 @@ struct Sparkline: View {
     let values: [Double]
     var color: Color = Theme.text1.opacity(0.7)
     var lineWidth: CGFloat = 1.25
+    var domain: ClosedRange<Double>?
 
     var body: some View {
         GeometryReader { geometry in
-            if values.count > 1, let low = values.min(), let high = values.max() {
+            if values.count > 1, let low = domain?.lowerBound ?? values.min(), let high = domain?.upperBound ?? values.max() {
                 let range = max(high - low, high * 0.05, 1)
                 Path { path in
                     for (index, value) in values.enumerated() {

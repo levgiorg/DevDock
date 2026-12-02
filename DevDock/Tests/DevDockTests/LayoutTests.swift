@@ -73,6 +73,43 @@ struct LayoutTests {
         #expect(OnboardingStep(rawValue: OnboardingStep.tools.rawValue + 1) == .terminal)
     }
 
+    @Test func statsDashboardFitsWithFullAndMissingReadings() throws {
+        let gib: UInt64 = 1_073_741_824
+        let rates: [(Double, Double)] = [(800_000, 700_000), (4_400_000, 600_000), (2_100_000, 540_000)]
+        let history = rates.enumerated().map { index, rate in
+            MacStats(cpu: [17.0, 61.0, 22.0][index],
+                     memory: .init(used: 13_200 * gib / 1000, total: 16 * gib),
+                     storage: .init(used: 326_000_000_000, total: 512_000_000_000),
+                     disk: .init(incoming: rate.0, outgoing: rate.1),
+                     network: .init(incoming: rate.0 * 1.48, outgoing: 300_000),
+                     energy: .init(source: .battery, batteryPercent: 76, minutesRemaining: 310,
+                                   lowPower: false, thermalState: .nominal))
+        }
+        try Self.renderStats([], in: nil, named: "initial")
+        try Self.renderStats(history, in: ProcessInfo.processInfo.environment["DEVDOCK_UI_EVIDENCE"], named: "mac-stats")
+    }
+
+    static func renderStats(_ history: [MacStats], in directory: String?, named name: String) throws {
+        let app = NSApplication.shared
+        app.appearance = NSAppearance(named: .darkAqua)
+        let view = MacStatsDashboard(history: history, back: {})
+        let measured = Measurement()
+        let host = NSHostingView(rootView: ProposedWidth(width: Theme.popoverWidth, measurement: measured) { view })
+        host.frame = CGRect(x: 0, y: 0, width: Theme.popoverWidth, height: 600)
+        host.layoutSubtreeIfNeeded()
+        _ = host.fittingSize
+        #expect(measured.size.width <= Theme.popoverWidth + 0.5)
+        #expect(measured.size.height > 300 && measured.size.height < 560)
+        if let directory {
+            let output = URL(fileURLWithPath: directory, isDirectory: true)
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            let file = output.appendingPathComponent("\(name).png")
+            SnapshotRenderer.renderWindow(view.frame(width: Theme.popoverWidth).background(Theme.popoverBackground),
+                size: CGSize(width: Theme.popoverWidth, height: measured.size.height), to: file, styleMask: .borderless)
+            #expect(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
     @Test func homeAndHistoryFitThePopover() {
         let app = NSApplication.shared
         app.appearance = NSAppearance(named: .darkAqua)

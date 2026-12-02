@@ -18,6 +18,10 @@ Open **Sessions** (the chat-bubbles button) for read-only Claude Code and Codex 
 
 The main memory summary shows **Mac memory used / total**, measured by macOS. Server workload RAM is shown separately. Container RAM uses in-VM accounting and overlaps the Docker runtime’s host memory; it is never added to the host breakdown. Hover native-server and app segments to see measured host footprints. Shared/compressed footprints can overlap, so segment widths are explicitly labelled estimates and normalized to the measured Mac total when necessary.
 
+Open **Mac Stats** at the top of Servers to see whole-Mac CPU and memory, available space on your home volume, internal disk read/write activity, and Wi-Fi/Ethernet traffic. Energy shows battery level, charging state, macOS battery time estimates when available, Low Power Mode, and thermal state. Stats refresh every two seconds while the page is open.
+
+![Mac Stats dashboard](docs/images/mac-stats.png)
+
 - Discover local TCP listeners, PIDs, project folders, Git branches/worktrees and Claude Code session metadata.
 - Inspect active ports, resource usage and known local Docker runtime mappings. Configured stopped-container ports are available separately in history.
 - Confirm Stop, Restart, Pause and Resume against freshly checked process/container identity. Shared, ambiguous and protected infrastructure is refused.

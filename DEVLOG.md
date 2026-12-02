@@ -1,5 +1,12 @@
 # DevDock devlog
 
+## 2026-12-02 · Mac Stats
+
+- Added a Mac Stats button at the top of Servers. The dashboard shows CPU across all cores, used and total memory, free space on the home volume, internal disk read/write activity, and Wi-Fi/Ethernet send/receive rates.
+- Energy shows battery level, power source, system battery time estimates when available, Low Power Mode, and thermal state. Disk I/O uses internal block storage counters. Network rates exclude loopback and VPN tunnel interfaces. [Apple power-source fields](https://developer.apple.com/documentation/iokit/1523867-iopsgetpowersourcedescription) · [Apple block storage statistics](https://developer.apple.com/documentation/iokit/kioblockstoragedriverstatisticskey)
+- Sampling runs off the main thread every two seconds while the dashboard is open. It retains up to two minutes of recent trends in memory and discards invalid rate intervals after resets, missing samples, or long gaps.
+- Mirrored the dashboard in the website demo with deterministic sample readings and refreshed the affected screenshots. The full verification suite passed, including live battery, CPU, memory, disk, and network reads on this MacBook. All 20 desktop and mobile browser checks passed.
+
 ## 2026-12-01 · Performance and reliability review
 
 ### macOS
