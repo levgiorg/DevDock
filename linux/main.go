@@ -15,24 +15,17 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
-	"unicode"
+
+	"github.com/levgiorg/DevDock/linux/internal/docker"
+	"github.com/levgiorg/DevDock/linux/internal/scan"
 )
 
 var version = "development"
 
 type report struct {
-	Processes  []listener  `json:"processes"`
-	Containers []container `json:"containers"`
-	Warnings   []string    `json:"warnings"`
-}
-
-func clean(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) {
-			return -1
-		}
-		return r
-	}, s)
+	Processes  []scan.Listener    `json:"processes"`
+	Containers []docker.Container `json:"containers"`
+	Warnings   []string           `json:"warnings"`
 }
 
 func run(args []string, in io.Reader, out, errout io.Writer) error {
@@ -66,18 +59,18 @@ func run(args []string, in io.Reader, out, errout io.Writer) error {
 	if runtime.GOOS != "linux" {
 		return errors.New("Linux /proc is required; use the native DevDock app on macOS")
 	}
-	processes, warnings := scanProcesses("/proc", uint32(os.Getuid()))
-	result := report{Processes: processes, Containers: []container{}, Warnings: warnings}
+	processes, warnings := scan.ScanProcesses("/proc", uint32(os.Getuid()))
+	result := report{Processes: processes, Containers: []docker.Container{}, Warnings: warnings}
 	if *withDocker {
-		socket := discoverSocket()
+		socket := docker.DiscoverSocket()
 		if socket != "" {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
-			client := newDocker(socket)
-			defer client.close()
-			containers, err := client.list(ctx)
+			client := docker.NewClient(socket)
+			defer client.Close()
+			containers, err := client.List(ctx)
 			if err != nil {
-				result.Warnings = append(result.Warnings, "Docker: "+clean(err.Error()))
+				result.Warnings = append(result.Warnings, "Docker: "+scan.Clean(err.Error()))
 			} else {
 				result.Containers = containers
 			}
@@ -95,7 +88,7 @@ func run(args []string, in io.Reader, out, errout io.Writer) error {
 		if p.Branch != "" {
 			project += " · " + p.Branch
 		}
-		fmt.Fprintf(w, "%d\t%d\t%s\t%d MiB\t%s\n", p.Port, p.PID, clean(p.Name), p.MemoryBytes/(1024*1024), clean(project))
+		fmt.Fprintf(w, "%d\t%d\t%s\t%d MiB\t%s\n", p.Port, p.PID, scan.Clean(p.Name), p.MemoryBytes/(1024*1024), scan.Clean(project))
 	}
 	if err := w.Flush(); err != nil {
 		return err
@@ -104,45 +97,44 @@ func run(args []string, in io.Reader, out, errout io.Writer) error {
 		fmt.Fprintln(out, "No readable current-user TCP listeners.")
 	}
 	for _, c := range result.Containers {
-		fmt.Fprintf(out, "Docker %s  %s  %s  %s\n", clean(c.Name), c.ID, clean(c.State), clean(strings.Join(c.Ports, ", ")))
+		fmt.Fprintf(out, "Docker %s  %s  %s  %s\n", scan.Clean(c.Name), c.ID, scan.Clean(c.State), scan.Clean(strings.Join(c.Ports, ", ")))
 	}
 	for _, warning := range result.Warnings {
-		fmt.Fprintln(errout, "Warning:", clean(warning))
+		fmt.Fprintln(errout, "Warning:", scan.Clean(warning))
 	}
 	return nil
 }
 
-func dockerCommand(args []string, in io.Reader, out, errout io.Writer) error {
+func dockerCommand(args []string, in io.Reader, out, _ io.Writer) error {
 	if len(args) < 2 {
 		return errors.New("usage: devdock docker <start|stop|restart|pause|unpause> <full-container-id> [--yes]")
 	}
 	action, id := args[0], args[1]
-	if !validAction(action) || !validID(id) {
+	if !docker.ValidAction(action) || !docker.ValidID(id) {
 		return errors.New("use a supported action and an exact 64-character lowercase container ID")
 	}
-	yes := false
 	for _, arg := range args[2:] {
 		if arg != "--yes" {
 			return errors.New("unexpected argument")
 		}
-		yes = true
 	}
-	socket := discoverSocket()
+	yes := len(args) > 2
+	socket := docker.DiscoverSocket()
 	if socket == "" {
 		return errors.New("no trusted local Docker Unix socket found")
 	}
-	client := newDocker(socket)
-	defer client.close()
+	client := docker.NewClient(socket)
+	defer client.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	expected, err := client.inspect(ctx, id)
+	expected, err := client.Inspect(ctx, id)
 	cancel()
 	if err != nil {
 		return err
 	}
-	if !allowedState(action, expected) {
+	if !docker.AllowedState(action, expected) {
 		return errors.New("container state does not allow this action")
 	}
-	fmt.Fprintf(out, "%s container %s (%s), ports %s\n", action, clean(expected.Name), id, clean(strings.Join(expected.portStrings(), ", ")))
+	fmt.Fprintf(out, "%s container %s (%s), ports %s\n", action, scan.Clean(expected.Name), id, scan.Clean(strings.Join(expected.PortStrings(), ", ")))
 	if !yes {
 		fmt.Fprintln(out, "Type the complete container ID to confirm:")
 		line, err := bufio.NewReader(io.LimitReader(in, 256)).ReadString('\n')
@@ -155,7 +147,7 @@ func dockerCommand(args []string, in io.Reader, out, errout io.Writer) error {
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if err := client.perform(ctx, action, expected); err != nil {
+	if err := client.Perform(ctx, action, expected); err != nil {
 		return err
 	}
 	fmt.Fprintln(out, "Docker action accepted. Run devdock list to refresh state.")
@@ -164,7 +156,7 @@ func dockerCommand(args []string, in io.Reader, out, errout io.Writer) error {
 
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
-		fmt.Fprintln(os.Stderr, "devdock:", clean(err.Error()))
+		fmt.Fprintln(os.Stderr, "devdock:", scan.Clean(err.Error()))
 		os.Exit(1)
 	}
 }

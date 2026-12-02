@@ -73,4 +73,4 @@ The commands above answer the question once. If you run more than a couple of se
 
 Press ⌥⌘P to open it, click a server to open it in the browser, or stop it. Prefer the terminal? `wtp` shows the same list there, and `wtp list --json` prints it for scripts.
 
-[Download DevDock](/DevDock.dmg) for Apple Silicon Macs on macOS 14 or later, or [try the interactive demo](/).
+[Download DevDock](/download) for Apple Silicon Macs on macOS 14 or later, or [try the interactive demo](/).

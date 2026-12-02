@@ -17,9 +17,14 @@ mkdir -p "${ROOT}/dist" "${STAGING}/${NAME}"
     cd linux
     CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" go build -trimpath -buildvcs=false \
         -ldflags "-s -w -X main.version=${VERSION}" -o "${STAGING}/${NAME}/devdock" .
+    if [[ "$(go env GOHOSTOS)" == linux && "$(go env GOHOSTARCH)" == "${ARCH}" ]]; then
+        CGO_ENABLED=1 GOOS=linux GOARCH="${ARCH}" go build -trimpath -buildvcs=false \
+            -ldflags "-s -w -X main.version=${VERSION}" -o "${STAGING}/${NAME}/devdock-tray" ./cmd/devdock-tray
+    fi
 )
 if [[ "$(go env GOHOSTOS)" == linux && "$(go env GOHOSTARCH)" == "${ARCH}" ]]; then
     "${STAGING}/${NAME}/devdock" --version
+    "${STAGING}/${NAME}/devdock-tray" --version
     "${STAGING}/${NAME}/devdock" list --docker=false --json > "${STAGING}/smoke.json"
     python3 - "${STAGING}/smoke.json" <<'PYTHON'
 import json,sys

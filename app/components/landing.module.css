@@ -1998,3 +1998,26 @@
 .view[dir='rtl'] :is(.rowMemory, .mono, .memoryLegend b) { unicode-bidi: plaintext; }
 .view[dir='rtl'] .rowMemory { text-align: left; }
 .view[dir='rtl'] .chart { direction: ltr; }
+
+/* Active services stay on the home page; stopped items have a quiet history view. */
+.emptyHead { padding: 12px 16px 16px; }
+.historyButton { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: #ebebf5b3; font: inherit; cursor: pointer; }
+.historyButton:hover { background: #ffffff0f; color: #f5f5f7; }
+.historyButton:focus-visible { outline: 2px solid #62c8e3; outline-offset: 2px; }
+.historyHeading { display: flex; flex-direction: column; gap: 4px; padding: 10px 6px; color: #ebebf599; font-size: 11px; }
+.historyHeading strong { color: #ebebf5b3; font-weight: 500; font-size: 12px; }
+.historyNote { display: flex; align-items: center; gap: 8px; padding: 16px; color: #ebebf599; font-size: 11px; }
+
+.hostMemoryDetails { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #ebebf5b3; }
+.vmMemoryNote { margin: 0; color: #ebebf566; font-size: 11px; line-height: 15px; }
+.sessionRow { display: flex; gap: 10px; padding: 10px; align-items: center; }
+.sessionRow > svg { flex: 0 0 18px; }
+.sessionMetadata { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 11px; color: #ebebf599; }
+.sessionMetadata strong { color: #f5f5f7; font-size: 13px; font-weight: 500; }
+.sessionMetadata small { font-family: ui-monospace, monospace; font-size: 11px; color: #ebebf566; }
+
+.hostMemoryHover { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 18px; color: #ebebf599; font-size: 11px; }
+.hostMemoryHover span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hostMemoryHover span:last-child { flex-shrink: 0; font-family: ui-monospace, monospace; color: #ebebf566; }
+.memorySegment[data-available]::after { background: #ffffff0d; }
+.memorySegment[data-available][data-focused='true']::after { background: #ffffff33; }

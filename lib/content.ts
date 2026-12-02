@@ -11,7 +11,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:30
 export const SITE_NAME = 'DevDock'
 export const SITE_TITLE = 'DevDock: see every dev server and port on your Mac'
 export const SITE_DESCRIPTION =
-  'A free, open-source macOS menu bar app that shows what’s running on localhost: every dev server’s port, project, git branch, memory and the Claude Code, Codex, Conductor or Pane session that started it. Stop the ones you forgot in one click.'
+  'A free, open-source macOS menu bar app that shows what’s running on localhost: every dev server’s port, project, git branch, memory and the Claude Code, Codex, Conductor or Pane session that started it. Review a service and confirm before stopping it.'
 export const AUTHOR = { name: 'George Levis', url: 'https://github.com/levgiorg' }
 export const GITHUB_URL = 'https://github.com/levgiorg/DevDock'
 export const OG_IMAGE = {

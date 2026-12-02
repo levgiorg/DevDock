@@ -56,7 +56,8 @@ enum SnapshotRenderer {
             try? png.write(to: output.appendingPathComponent("appicon-1024.png"))
         }
 
-        let icon = MenuBarIcon.image(glyph: monitor.needsAttention ? .alert : .colon, count: monitor.servers.count)
+        let count = monitor.runningServers.count
+        let icon = MenuBarIcon.image(glyph: monitor.needsAttention ? .alert : .colon, count: count == 0 ? nil : count)
         if let tiff = icon.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
             try? png.write(to: output.appendingPathComponent("menubar-icon.png"))
         }

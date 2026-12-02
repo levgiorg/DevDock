@@ -2,6 +2,18 @@ import Testing
 @testable import DevDock
 
 struct TerminalTests {
+    @Test func testPortLookupOptions() {
+        for args in [["--json", "--port", "1"], ["--port", "65535", "--json"]] {
+            let options = TerminalCommand.ListOptions(args)
+            #expect(options?.json == true)
+            #expect(options?.port == (args.first == "--json" ? 1 : 65535))
+        }
+        for args in [["--port"], ["--port", "0"], ["--port", "65536"], ["--port", "abc"],
+                     ["--port", "80", "--port", "81"], ["--unknown"]] {
+            #expect(TerminalCommand.ListOptions(args) == nil)
+        }
+    }
+
     @Test func testParsesKeysMouseAndText() {
         let bytes: [UInt8] = Array("\u{1B}[A\u{1B}[B\u{1B}OC\r\u{1B}[5~\u{1B}[<0;12;3M\u{1B}[<0;12;3m\u{1B}[<65;1;1Mqé\u{03}".utf8)
         #expect(TerminalScreen.parse(bytes) == [

@@ -30,6 +30,7 @@ struct SystemMemory: Equatable {
     let total: UInt64
     let used: UInt64
     var free: UInt64 { total > used ? total - used : 0 }
+    var usedFraction: Double { total == 0 ? 0 : min(Double(used) / Double(total), 1) }
 }
 
 /// Whole-Mac CPU usage, as a share of all cores, from the change in the

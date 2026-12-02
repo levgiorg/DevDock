@@ -408,3 +408,39 @@ export function cpuBars(server: Server) {
   if (server.status === 'paused') bars[bars.length - 1] = 0
   return bars
 }
+
+
+export type HostMemorySegment = {
+  id: string
+  name: string
+  kind: 'native' | 'app' | 'other' | 'available'
+  measured: number | null
+  chart: number
+  port?: string
+}
+
+// Host footprints are nonadditive: normalize widths, preserve measured hover
+// values and never mix in-VM container accounting with the host measurements.
+export function hostMemoryBreakdown(servers: Server[], apps: { id: string; name: string; memory: number }[], used: number, total: number): HostMemorySegment[] {
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(used)) return []
+  used = Math.min(Math.max(used, 0), total)
+  const native = servers.filter(s => !s.container && !s.stopped)
+  const resources = serverResources(native)
+  const byID = new Map<string, { id: string; name: string; memory: number }>()
+  for (const app of apps) {
+    if (Number.isFinite(app.memory) && app.memory > (byID.get(app.id)?.memory ?? 0)) byID.set(app.id, app)
+  }
+  const uniqueApps = [...byID.values()].sort((a, b) => b.memory - a.memory || a.id.localeCompare(b.id))
+  const attributed = resources.memory + uniqueApps.reduce((sum, app) => sum + app.memory, 0)
+  const scale = attributed > 0 ? Math.min(used / attributed, 1) : 1
+  const nativePorts = [...new Map(native.map(s => [s.port, s])).values()]
+  const segments: HostMemorySegment[] = nativePorts.filter(s => (resources.memoryByPort.get(s.port) ?? 0) > 0).map(s => ({
+    id: `native:${s.port}`, name: `${s.name} :${s.port}`, kind: 'native', port: s.port, measured: s.memory,
+    chart: (resources.memoryByPort.get(s.port) ?? 0) * scale,
+  }))
+  for (const app of uniqueApps.slice(0, 8)) segments.push({ id: `app:${app.id}`, name: app.name, kind: 'app', measured: app.memory, chart: app.memory * scale })
+  const remaining = Math.max(0, used - segments.reduce((sum, item) => sum + item.chart, 0))
+  if (remaining > 0) segments.push({ id: 'other', name: 'System & other', kind: 'other', measured: null, chart: remaining })
+  if (total > used) segments.push({ id: 'available', name: 'Available', kind: 'available', measured: total - used, chart: total - used })
+  return segments.filter(s => s.chart > 0)
+}

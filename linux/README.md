@@ -1,6 +1,15 @@
-# DevDock Linux terminal companion
+# DevDock Linux companion and tray
 
-This first Linux build is a command-line companion, not a desktop/tray app. It has no runtime dependencies, telemetry, privileged helper or remote Docker context support. Run it as your ordinary user.
+DevDock on Linux ships two binaries sharing the same core scanner:
+
+- **`devdock` (CLI)**: static `CGO_ENABLED=0` terminal companion with **zero runtime dependencies**, no telemetry, no privileged helper, and no remote Docker context support.
+- **`devdock-tray` (Desktop tray)**: StatusNotifierItem (`org.kde.StatusNotifierItem`) tray icon + Gio desktop window mirroring the macOS menu bar flow:
+  - Native on KDE Plasma; works on GNOME with the AppIndicator extension, and exits with a clear message if no tray host is running (pass `--window` to open the window standalone).
+  - Live current-user TCP listeners, process trees, CPU/RAM 10-minute history charts, host memory bar, Git branches/worktrees, framework detection, and Claude Code / Codex session attribution.
+  - Docker container mappings (including stopped containers and Compose groups) via local Unix socket only.
+  - Confirmed `Stop`, `Restart`, `Pause`, and `Resume` actions with pre-signal procfs identity re-validation (PID start ticks, UID, executable, working directory, single-port ownership, protected & infrastructure exclusions).
+  - Opt-in desktop notifications via `org.freedesktop.Notifications` (disabled by default), user-only XDG autostart (`~/.config/autostart/devdock-tray.desktop`), and safe `~/.local/bin/wtp` symlink install.
+  - `devdock-tray` links standard Linux desktop libraries (session D-Bus, Wayland/X11, `libxkbcommon`, OpenGL ES/EGL or Vulkan). Run both binaries as your ordinary user.
 
 ```sh
 ./devdock list
@@ -8,9 +17,11 @@ This first Linux build is a command-line companion, not a desktop/tray app. It h
 ./devdock list --docker=false
 ./devdock --version
 ./devdock docker stop FULL_64_CHARACTER_CONTAINER_ID
+./devdock-tray
+./devdock-tray --window
 ```
 
-Native inspection is **read-only**. It lists current-user TCP listeners from Linux procfs, PIDs, executable paths, working directories, resident memory and Git branches/worktrees. Shared socket owners appear separately; no process is killed or inferred process tree controlled. PID start ticks are checked across inspection. Restrictive procfs permissions, PID/network namespaces and exited processes can limit visibility. CPU histories, agent-session attribution and the macOS UI/alerts are not implemented on Linux yet.
+CLI native inspection (`devdock list`) remains **read-only**. In `devdock-tray`, native process actions require interactive confirmation and fresh procfs identity checks; shared socket owners, multi-port processes, shells, agent processes, and protected databases are refused. Restrictive procfs permissions, PID/network namespaces, and exited processes can limit visibility.
 
 Docker discovery uses only rootless `/run/user/<uid>/docker.sock`, Docker Desktop's `~/.docker/run/docker.sock`, or `/var/run/docker.sock`. It ignores `DOCKER_HOST`, remote contexts and network proxies. It shows full container IDs, state, image and TCP mappings, including configured stopped-container mappings. Operations are start, stop, restart, pause and unpause. A command asks you to type the full ID; `--yes` is an explicit automation opt-in. Identity, state and bindings are inspected again before the request. Read-only Docker access still gives the process access to a powerful daemon; do not grant Docker-group access solely for this utility.
 

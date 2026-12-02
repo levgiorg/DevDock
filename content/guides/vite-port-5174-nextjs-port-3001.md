@@ -91,4 +91,4 @@ When two tools share a default, give one of them a different port in its dev scr
 
 [DevDock](/) shows every dev server on your Mac in the menu bar, with its port, project name and git branch. If `:5173` and `:5174` are both there and both say `editor`, you know you have a duplicate, and you can stop the old one without opening a terminal.
 
-[Download DevDock](/DevDock.dmg) (free, Apple Silicon, macOS 14 or later).
+[Download DevDock](/download) (free, Apple Silicon, macOS 14 or later).

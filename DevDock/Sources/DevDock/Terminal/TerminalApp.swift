@@ -659,7 +659,7 @@ final class TerminalApp {
     /// baseline, free memory as the track. The selected row's server stands
     /// taller and the rest dim, like hovering a row in the app.
     private func memoryBar() -> (line: Line, segments: [(Range<Int>, Int)]) {
-        let servers = visibleServers
+        let servers = visibleServers.filter { $0.container == nil }
         let breakdown = MemoryBreakdown(monitor: monitor)
         let others = breakdown.topApps.reduce(0) { $0 + $1.memory } + breakdown.everythingElse
         let filled = breakdown.devServers + others
@@ -702,7 +702,7 @@ final class TerminalApp {
             return "\(value.number) \(value.unit)"
         }
         var line: Line = [
-            Span("▅ ", palette.text1), Span("Servers ", palette.text2), Span(amount(breakdown.devServers), palette.text3),
+            Span("▅ ", palette.text1), Span("Native ", palette.text2), Span(amount(breakdown.devServers), palette.text3),
             Span("   ▂ ", palette.faint), Span("Other apps ", palette.text2), Span(amount(breakdown.otherApps), palette.text3),
         ]
         if let total = breakdown.total {

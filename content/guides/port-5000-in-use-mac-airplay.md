@@ -62,4 +62,4 @@ If `lsof` shows `node`, `Python` or something else you recognise, it’s a real 
 
 [DevDock](/) lists every dev server on your Mac in the menu bar, with its port, project name, git branch and memory, so you can see what’s on a port before your next server tries to take it. It only lists dev-server-like processes, so system services like ControlCenter stay out of the way.
 
-[Download DevDock](/DevDock.dmg) (free, Apple Silicon, macOS 14 or later).
+[Download DevDock](/download) (free, Apple Silicon, macOS 14 or later).

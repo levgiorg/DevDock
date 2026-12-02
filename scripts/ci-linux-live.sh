@@ -27,4 +27,4 @@ ARGS=(--detach --label "com.devdock.ci=${NONCE}" --read-only --cap-drop=ALL
 TARGET="$(docker run "${ARGS[@]}")"
 SENTINEL="$(docker run "${ARGS[@]}")"
 export DEVDOCK_TEST_CONTAINER="${TARGET}" DEVDOCK_TEST_SENTINEL="${SENTINEL}"
-(cd linux && go test -race -count=1 -v -run TestDockerActualLifecycle .)
+(cd linux && go test -race -count=1 -v -run TestDockerActualLifecycle ./...)

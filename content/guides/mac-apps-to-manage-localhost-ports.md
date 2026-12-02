@@ -75,4 +75,4 @@ It needs an Apple Silicon Mac on macOS 14 or later.
 | run several projects, worktrees or coding agents at once | a menu bar app such as [DevDock](/) |
 | keep mixing up which app is on which port | Portless, alongside any of the above |
 
-[Download DevDock](/DevDock.dmg) or [try the interactive demo](/).
+[Download DevDock](/download) or [try the interactive demo](/).

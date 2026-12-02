@@ -1,4 +1,4 @@
-export const DOWNLOAD_URL = '/DevDock.dmg'
+export const DOWNLOAD_URL = '/download'
 export const GITHUB_URL = 'https://github.com/levgiorg/DevDock'
 
 // One entry per scroll step. `scene` is the room the laptop sits in while this

@@ -83,4 +83,4 @@ The error is a symptom. The cause is that dev servers are invisible once their t
 
 DevDock lives in your Mac’s menu bar and lists every dev server that’s running, by port, project name and git branch, with memory and CPU for its own process tree. Press ⌥⌘P, find `:3000`, and you can see it’s `marketing-site` on `main`, up for two days. Hover the row and click stop: DevDock sends `SIGTERM` to every process in the tree, then `SIGKILL` if anything is still running a few seconds later.
 
-It’s free and open source. [Download DevDock](/DevDock.dmg) for Apple Silicon Macs on macOS 14 or later.
+It’s free and open source. [Download DevDock](/download) for Apple Silicon Macs on macOS 14 or later.

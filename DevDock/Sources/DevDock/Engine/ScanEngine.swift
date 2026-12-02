@@ -96,14 +96,14 @@ final class ScanEngine: @unchecked Sendable {
         let detected: Set<ContainerRuntime> = config.showContainers && inspector.containers == nil ? ContainerRuntime.available() : []
         let wanted = detected.union(Set(runtimeByPort.values))
         let states = wanted.isEmpty ? [:] : inspector.containers?(wanted) ?? containerMonitor.snapshot(wanted)
-        let containers = Self.containersByPort(runtimeByPort, states: states)
+        let listeningPorts = Set(sockets.listening.map(\.port))
         var scanSockets = sockets.listening
         // Publish stopped containers too, and running containers whose forwarding
         // sockets are invisible to lsof. An existing native listener always wins.
         let byPort = Dictionary(grouping: states.values.flatMap(\.containers).flatMap { container in
             container.publishedPorts.map { ($0, container) }
         }, by: { $0.0 })
-        for (port, candidates) in byPort where !scanSockets.contains(where: { $0.port == port }) {
+        for (port, candidates) in byPort where !listeningPorts.contains(port) {
             guard port >= config.minPort, port <= config.maxPort,
                   let container = Self.uniqueContainer(candidates.map { $0.1 }) else { continue }
             runtimeByPort[port] = container.runtime
@@ -111,9 +111,9 @@ final class ScanEngine: @unchecked Sendable {
                                                addresses: container.bindings.filter { $0.hostPort == port }.map(\.hostIP)))
         }
         let allContainers = Self.containersByPort(runtimeByPort, states: states)
-        unclaimedPortSeen = unclaimedPortSeen.filter { runtimeByPort[$0.key] != nil && containers[$0.key] == nil }
+        unclaimedPortSeen = unclaimedPortSeen.filter { runtimeByPort[$0.key] != nil && allContainers[$0.key] == nil }
         for (runtime, state) in states {
-            let unclaimed = runtimeByPort.filter { $0.value == runtime && containers[$0.key] == nil && runtimeOwnPorts[runtime]?.contains($0.key) != true }.keys
+            let unclaimed = runtimeByPort.filter { $0.value == runtime && allContainers[$0.key] == nil && runtimeOwnPorts[runtime]?.contains($0.key) != true }.keys
             for port in unclaimed {
                 let seen = unclaimedPortSeen[port] ?? now
                 unclaimedPortSeen[port] = seen
@@ -142,7 +142,7 @@ final class ScanEngine: @unchecked Sendable {
                   let listener = processes[socket.pid], listener.uid == getuid() else { continue }
             let listenerDirectory = inspector.currentDirectory(listener.pid)
             let isKnown = Self.isAllowed(socket.command, allowlist: config.allowlist)
-            let isProjectExecutable = config.includeProjectExecutables && !isAgent(listener)
+            let isProjectExecutable = !isKnown && config.includeProjectExecutables && !isAgent(listener)
                 && projects.resolve(cwd: listenerDirectory, command: nil).root != nil
                 && inspector.executablePath(listener.pid).map { !ProcessControl.isInfrastructure(executable: $0, name: listener.comm) } == true
             guard isKnown || isProjectExecutable else { continue }

@@ -11,7 +11,8 @@
 
 ## What it does
 
-- **Every dev server at a glance.** Port, project name, git branch, uptime and memory for each local server, with stable port colors and a whole-Mac memory bar for servers, other apps and free RAM. Sort the list by usage, recency, name or port.
+- **Every active dev server at a glance.** Port, project name, git branch, uptime and memory for each local server, with stable port colors and a segmented host memory bar. Hover a native-server or app segment for its measured footprint; the Mac total stays visible. Segment widths are labelled estimates and normalized when shared/compressed process footprints overlap. The large memory summary shows Mac used / total RAM; server workload RAM is separate. Container cgroup memory and Docker’s host footprint use different accounting and must not be added together. Sort the list by usage, recency, name or port. The menu bar counts active services only, including paused listeners that still own their ports; when none are running, it shows just the icon and the home view is empty. The clock-arrow **Stopped services** button opens stopped containers and previous native hosts. Native history contains only display metadata, stays in memory for the current app session and is limited to 100 entries; restart those hosts from your terminal. Existing stopped containers remain discoverable through Docker and can be started after confirmation.
+- **Standalone Sessions view.** The chat-bubbles button opens read-only live Claude Code and Codex activity, even when no server is listening. Current-user process birth times are checked. Claude runtime PID/session metadata and Codex files currently open by a live agent identify sessions where available; otherwise entries explicitly say “Agent process detected.” Idle desktop/MCP service helpers are not treated as chat sessions. This view does not change the server count, parse prompts, or stop agents. Detection depends on local runtime metadata/file availability and does not enumerate every idle desktop tab.
 - **Knows which agent started it.** Servers launched by Claude Code, Codex, Conductor or [Pane](https://runpane.com) link back to the session that started them, so you can resume the conversation (`claude --resume`, `codex resume`), find the Conductor workspace, or open the Pane terminal that started the server.
 - **Leak detection.** When a server passes 2 GB of memory or grows more than 500 MB in ten minutes, its memory reading and the menu bar icon turn amber and you get one notification with Details, Stop and Snooze. Thresholds are adjustable.
 - **Resource charts.** Ten minutes of memory and CPU history per server, summed across its own process tree.
@@ -27,7 +28,7 @@ The app, terminal and website use English. User-supplied project names, paths an
 
 ## Install
 
-1. Build locally with `./DevDock/build-app.sh` and `./DevDock/make-dmg.sh`, then open `DevDock/.build/DevDock.dmg`.
+1. Browse [DevDock releases](/download) or build locally with `./DevDock/build-app.sh` and `./DevDock/make-dmg.sh`, then open `DevDock/.build/DevDock.dmg`.
 2. Drag DevDock onto the Applications shortcut, then open it from Applications.
 3. Start a dev server, then click the DevDock mark in the menu bar or press ⌥⌘P.
 
@@ -41,6 +42,7 @@ Onboarding offers to install `wtp`, or click Install… in Settings → General 
 wtp               Browse, open and stop servers
 wtp list          Print servers and exit
 wtp list --json   Print servers as JSON
+wtp list --port N Show one port in the configured scan range (works with --json)
 wtp --version     Print the version
 ```
 
@@ -82,7 +84,7 @@ Yes. `wtp list --json` gives agents a machine-readable list of every server, its
 
 ### Does it show Docker containers?
 
-Yes, for Docker Desktop, OrbStack, Colima and Rancher Desktop. Each published container port gets its own row with the container’s name, memory and CPU, and the git branch of the folder `docker compose` ran in. Stopping it stops that container, not the runtime. Clean up only suggests a container when it leaks, because its traffic can stay inside the compose network where the Mac can’t see it. Database images such as Postgres, Redis, MySQL, MariaDB and MongoDB are protected. `wtp list --json` gives container rows a `container` object instead of a `pid`, so scripts can’t signal the runtime by mistake.
+Yes, for Docker Desktop, OrbStack, Colima and Rancher Desktop. Each active published container port gets its own home row; configured stopped ports are available through Stopped services. Each active row with the container’s name, memory and CPU, and the git branch of the folder `docker compose` ran in. Stopping it stops that container, not the runtime. Clean up only suggests a container when it leaks, because its traffic can stay inside the compose network where the Mac can’t see it. Database images such as Postgres, Redis, MySQL, MariaDB and MongoDB are protected. `wtp list --json` gives container rows a `container` object instead of a `pid`, so scripts can’t signal the runtime by mistake.
 
 ### Where is the menu bar icon?
 

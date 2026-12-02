@@ -111,7 +111,7 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let count = monitor.servers.count
+        let count = monitor.runningServers.count
         let style = Preferences.IconStyle(rawValue: iconStyle) ?? .colonCount
         let (glyph, label): (DotGlyph, Int?) = {
             // With nothing running every style rests on the colon, since an unlit grid draws nothing.

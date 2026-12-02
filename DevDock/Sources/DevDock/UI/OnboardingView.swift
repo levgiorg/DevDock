@@ -134,8 +134,8 @@ struct OnboardingView: View {
                 }
                 LanguagePreview()
                 RowDivider()
-                OnboardingRow(title: monitor.servers.isEmpty ? L10n.text("No servers running right now") : L10n.format("Found %d %@ running", monitor.servers.count, L10n.counted("server", "servers", count: monitor.servers.count))) {
-                    Text(monitor.servers.prefix(3).map { ":\($0.port)" }.joined(separator: " ") + (monitor.servers.count > 3 ? " …" : ""))
+                OnboardingRow(title: monitor.runningServers.isEmpty ? L10n.text("No servers running right now") : L10n.format("Found %d %@ running", monitor.runningServers.count, L10n.counted("server", "servers", count: monitor.runningServers.count))) {
+                    Text(monitor.runningServers.prefix(3).map { ":\($0.port)" }.joined(separator: " ") + (monitor.runningServers.count > 3 ? " …" : ""))
                         .font(Theme.mono).foregroundStyle(Theme.text2)
                         .environment(\.layoutDirection, .leftToRight)
                 }

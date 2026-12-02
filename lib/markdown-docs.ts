@@ -36,7 +36,7 @@ Every page on this site is also available as Markdown: add \`.md\` to its URL, o
 ## Product
 
 - [DevDock overview](${SITE_URL}/index.md): features, install, the wtp command and its JSON output, how it works, privacy and FAQ
-- [Download for macOS](${SITE_URL}/DevDock.dmg): the latest signed release, as a disk image
+- [Download for macOS](${SITE_URL}/download): local disk image or published releases with installation notes
 - [Source code on GitHub](https://github.com/levgiorg/DevDock): README, Swift source and releases
 
 ## Guides

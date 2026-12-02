@@ -2,16 +2,24 @@
 
 # DevDock
 
-A native macOS menu bar app for local development ports, processes, Git worktrees, coding-agent sessions and Docker containers, with a Linux terminal companion. Maintained by [George Levis](https://github.com/levgiorg).
+A native macOS menu bar app for local development ports, processes, Git worktrees, coding-agent sessions and Docker containers, with Linux terminal and desktop tray companions. Maintained by [George Levis](https://github.com/levgiorg).
 
 [![CI](https://github.com/levgiorg/DevDock/actions/workflows/verify.yml/badge.svg)](https://github.com/levgiorg/DevDock/actions/workflows/verify.yml)
 
-[Source and issues](https://github.com/levgiorg/DevDock) · [Security review](docs/audit/REPORT.md) · [Verification](docs/audit/VERIFICATION.md) · [Brand assets](docs/brand/README.md)
+[Source and issues](https://github.com/levgiorg/DevDock) · [Security review](docs/audit/REPORT.md) · [Verification](docs/audit/VERIFICATION.md) · [Devlog](DEVLOG.md) · [Brand assets](docs/brand/README.md)
 
-![Native server list rendered with deterministic stopped-container fixtures](docs/images/audited-servers.png)
+![Native home view with no running services](docs/images/audited-servers.png)
+
+The home view and menu bar count show active services only. With nothing running, the menu bar shows just the icon. Open **Stopped services** (the clock-arrow button) to see existing stopped containers and hosts seen earlier in the current app session. Configured container ports are not active listeners. Native host history is display-only, limited to 100 entries and kept in memory; start those hosts again from their original terminal.
+
+![Stopped services available from history](docs/images/stopped-services.png)
+
+Open **Sessions** (the chat-bubbles button) for read-only Claude Code and Codex activity, even without a listening server. A session identity is shown only when matched to live runtime metadata or an open session file; otherwise the row says **Agent process detected**. Agent activity never changes the server count.
+
+The main memory summary shows **Mac memory used / total**, measured by macOS. Server workload RAM is shown separately. Container RAM uses in-VM accounting and overlaps the Docker runtime’s host memory; it is never added to the host breakdown. Hover native-server and app segments to see measured host footprints. Shared/compressed footprints can overlap, so segment widths are explicitly labelled estimates and normalized to the measured Mac total when necessary.
 
 - Discover local TCP listeners, PIDs, project folders, Git branches/worktrees and Claude Code session metadata.
-- Inspect ports, resource usage and known local Docker runtime mappings, including configured stopped-container ports.
+- Inspect active ports, resource usage and known local Docker runtime mappings. Configured stopped-container ports are available separately in history.
 - Confirm Stop, Restart, Pause and Resume against freshly checked process/container identity. Shared, ambiguous and protected infrastructure is refused.
 - Use English throughout the native app, terminal UI, website and documentation. User project names and paths preserve Unicode.
 - Keep telemetry disabled, cleanup Off or Ask, notification permission user initiated, and automatic updates off by default.
@@ -27,6 +35,8 @@ open DevDock/.build/DevDock.app
 ./DevDock/make-dmg.sh
 ```
 
+With standalone Swift 6.4.2 Command Line Tools, the macOS 27.2 SDK can report a missing `SwiftUIMacros.StateMacro`. On this configuration, building and verifying with `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk` in the environment worked with the installed 26.5 SDK.
+
 The disk image is `DevDock/.build/DevDock.dmg`. Local outputs are ad-hoc development artifacts and are not notarized distribution builds. Built apps, DMGs, credentials and test logs are excluded from Git.
 
 For the optional terminal UI:
@@ -34,13 +44,17 @@ For the optional terminal UI:
 ```sh
 swift run --package-path DevDock DevDock --tui
 swift run --package-path DevDock DevDock --tui list --json
+swift run --package-path DevDock DevDock --tui list --port 3000 --json
 ```
 
 The app can install the `wtp` terminal alias in `~/.local/bin`, without administrator permission or overwriting another command. It never installs a privileged helper.
 
-## Linux terminal build
+## Linux build
 
-The Linux terminal companion supports x86-64 and ARM64: current-user TCP listeners, PIDs, executable paths, folders, memory, Git branches/worktrees, and local Docker identification, mappings and confirmed lifecycle actions. Native process inspection is read-only on Linux. A desktop/tray UI, agent attribution and macOS alert features are not included. See [Linux guide](linux/README.md).
+The Linux companion supports x86-64 and ARM64:
+
+- **`devdock` CLI**: static, zero-runtime-dependency terminal companion listing current-user TCP listeners, PIDs, executable paths, folders, memory, Git branches/worktrees, and local Docker identification, mappings and confirmed lifecycle actions (CLI native inspection is read-only).
+- **`devdock-tray` (Desktop tray)**: StatusNotifierItem tray app for KDE Plasma (native) and GNOME (AppIndicator extension) with live listener & Docker Compose views, 10-minute CPU/memory charts, confirmed process & container controls, read-only Claude Code/Codex session attribution, opt-in `org.freedesktop.Notifications` alerts, XDG autostart, and `wtp` install. See [Linux guide](linux/README.md).
 
 ```sh
 ./scripts/build-linux.sh 2.8.0-beta.1 amd64
@@ -56,7 +70,7 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-Open `http://localhost:3000`. The source repository is public. The website runs locally; no public DevDock domain or deployment is configured. The download route only serves a locally built DevDock DMG placed in `public/DevDock.dmg`. Set `NEXT_PUBLIC_SITE_URL` before a separately approved deployment. Demo actions are simulated.
+Open `http://localhost:3000`. The source repository is public. The website runs locally; no public DevDock domain or deployment is configured. The download buttons open GitHub Releases in source-only previews. To serve a local disk image, place it in `public/DevDock.dmg` before building the site. Set `NEXT_PUBLIC_SITE_URL` before a separately approved deployment. Demo actions are simulated.
 
 ## Verify
 

@@ -67,6 +67,7 @@ function DeskStage({ stars }: { stars: number | null }) {
 
     const update = () => {
       frame = 0
+      if (!track.offsetParent) return
       const vh = window.innerHeight
       const progress = clamp(-track.getBoundingClientRect().top / vh, 0, SECTIONS.length - 1)
       const base = Math.floor(progress)
@@ -124,7 +125,9 @@ function DeskStage({ stars }: { stars: number | null }) {
     const follow = (instant: boolean) => {
       const index = SECTIONS.findIndex((section) => `#${section.id}` === window.location.hash)
       // The laptop scene is hidden in the stacked phone layout.
-      if (index >= 0 && trackRef.current?.offsetParent) navigate(index, instant)
+      if (index < 0) return
+      if (trackRef.current?.offsetParent) navigate(index, instant)
+      else document.querySelector(`[data-stacked-section="${SECTIONS[index].id}"]`)?.scrollIntoView()
     }
     follow(true)
     const onHashChange = () => follow(false)
@@ -143,7 +146,7 @@ function DeskStage({ stars }: { stars: number | null }) {
                 roomRefs.current[index] = el
               }}
               className={styles.room}
-              style={{ backgroundImage: `url(/scenes/${section.scene}.jpg)`, opacity: index === 0 ? 1 : 0 }}
+              style={{ backgroundImage: Math.abs(index - active) <= 1 ? `url(/scenes/${section.scene}.jpg)` : undefined, opacity: index === 0 ? 1 : 0 }}
             />
           ))}
           <div className={styles.contactShadow} />
@@ -192,7 +195,7 @@ function StackedPage({ stars }: { stars: number | null }) {
     <div className={styles.stacked}>
       <Brand />
       {SECTIONS.map((section, index) => (
-        <section key={section.id} className={styles.stackedSection}>
+        <section key={section.id} data-stacked-section={section.id} className={styles.stackedSection}>
           <SectionCopy index={index} stars={stars} />
           <div
             ref={index === 0 ? cardRef : undefined}
@@ -242,7 +245,7 @@ function Footer() {
         </span>
         <span className={styles.footerMeta}>DevDock · Maintained by George Levis</span>
         <nav className={styles.footerLinks} aria-label="Footer">
-          <a href={DOWNLOAD_URL} download>
+          <a href={DOWNLOAD_URL}>
             Download <span aria-hidden="true">↗</span>
           </a>
           <a href="/guides">Guides</a>

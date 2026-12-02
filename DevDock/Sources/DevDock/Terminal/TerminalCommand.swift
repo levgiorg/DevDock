@@ -26,10 +26,13 @@ enum TerminalCommand {
             TerminalApp.run()
         case "language":
             configureLanguage(Array(arguments.dropFirst()))
-        case "list", "ls":
-            list(json: arguments.contains("--json"))
-        case "--json":
-            list(json: true)
+        case "list", "ls", "--json":
+            let options = arguments.first == "--json" ? arguments : Array(arguments.dropFirst())
+            guard let parsed = ListOptions(options) else {
+                fputs("Usage: wtp list [--json] [--port 1…65535]\n", stderr)
+                exit(64)
+            }
+            list(json: parsed.json, port: parsed.port)
         case "help", "-h", "--help":
             print(usage)
             exit(0)
@@ -49,6 +52,7 @@ enum TerminalCommand {
       wtp               Browse, open and stop servers
       wtp list          Print servers and exit
       wtp list --json   Print servers as JSON
+      wtp list --port N Show only the service on port N (works with --json)
       wtp --version     Print the version
       wtp language      Show the macOS app language
       wtp language en   Use English (the only interface language)
@@ -58,9 +62,14 @@ enum TerminalCommand {
     Press ? in wtp for keys. Settings are shared with the DevDock menu bar app.
     """
 
+    private static var languageDefaults: UserDefaults {
+        // Foundation can decline to open the main bundle's own domain as a suite.
+        if Bundle.main.bundleIdentifier == appIdentifier { return .standard }
+        return UserDefaults(suiteName: appIdentifier) ?? .standard
+    }
+
     static var appLanguage: InterfaceLanguage {
-        let defaults = UserDefaults(suiteName: appIdentifier)!
-        return defaults.string(forKey: Preferences.language).flatMap(InterfaceLanguage.init(rawValue:)) ?? .english
+        languageDefaults.string(forKey: Preferences.language).flatMap(InterfaceLanguage.init(rawValue:)) ?? .english
     }
 
     private static func configureLanguage(_ arguments: [String]) -> Never {
@@ -70,7 +79,7 @@ enum TerminalCommand {
             exit(64)
         }
         if let value = arguments.first {
-            UserDefaults(suiteName: appIdentifier)?.set(value, forKey: Preferences.language)
+            languageDefaults.set(value, forKey: Preferences.language)
         }
         print("App language: \(appLanguage.rawValue) (\(appLanguage.label))")
         exit(0)
@@ -88,7 +97,26 @@ enum TerminalCommand {
 
     // MARK: - List
 
-    @MainActor private static func list(json: Bool) -> Never {
+    struct ListOptions {
+        var json = false
+        var port: Int?
+
+        init?(_ arguments: [String]) {
+            var args = arguments.makeIterator()
+            while let option = args.next() {
+                switch option {
+                case "--json": json = true
+                case "--port":
+                    guard port == nil, let value = args.next(), value.utf8.allSatisfy({ (48...57).contains($0) }),
+                          let number = Int(value), (1...65535).contains(number) else { return nil }
+                    port = number
+                default: return nil
+                }
+            }
+        }
+    }
+
+    @MainActor private static func list(json: Bool, port: Int? = nil) -> Never {
         let monitor = ServerMonitor()
         monitor.handlesAlerts = false
         monitor.isWatched = true
@@ -96,9 +124,11 @@ enum TerminalCommand {
         for runtime in unreachable {
             FileHandle.standardError.write(Data("wtp: couldn't reach \(runtime), so its containers aren't listed.\n".utf8))
         }
-        let servers = monitor.servers
+        let servers = port.map { port in monitor.servers.filter { $0.port == port } } ?? monitor.servers
         if json {
             printJSON(servers, monitor: monitor)
+        } else if servers.isEmpty, let port {
+            print("No matching service on port \(port).")
         } else if servers.isEmpty {
             print("Nothing listening on ports \(monitor.minPort)–\(monitor.maxPort).")
         } else {

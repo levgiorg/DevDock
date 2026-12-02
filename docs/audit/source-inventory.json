@@ -1,6 +1,6 @@
 {
   "scope": "Current source; excludes removed files, ignored build/test artifacts, Git metadata and this inventory itself.",
-  "file_count": 203,
+  "file_count": 212,
   "files": [
     {
       "path": ".conductor/settings.toml",
@@ -28,8 +28,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 3981,
-      "sha256": "7306f053ff0fa329ae424103a167ded5e6e894e95ab1599322dba3949af49439",
+      "bytes": 5035,
+      "sha256": "d31fe12b58e50a8bf4dcb1806ba74fcaba641e619914caff9bcb13e051e2ec3e",
       "executable": false
     },
     {
@@ -58,8 +58,14 @@
     },
     {
       "path": "DevDock/Sources/DevDock/DevDockApp.swift",
-      "bytes": 6179,
-      "sha256": "0f78973a3d51c5ca0c1b5a35b873715f5af06ca4cb141946b6b487e4cba490c5",
+      "bytes": 6186,
+      "sha256": "b4162f42af75cb309695bfb1108d3c81f7878e54ca6d4410ff10b43e720ae2c7",
+      "executable": false
+    },
+    {
+      "path": "DevDock/Sources/DevDock/Engine/ActiveSessions.swift",
+      "bytes": 6456,
+      "sha256": "9a9e9ee1ed649571066e75f43f697cb608722b81ccff6b60082d937652f64913",
       "executable": false
     },
     {
@@ -82,8 +88,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/Engine/AppUsage.swift",
-      "bytes": 7858,
-      "sha256": "44e5d037b4cab242bc8035c0fd14a79f00d5e6712d5a1eec284c40d29d203b6b",
+      "bytes": 6242,
+      "sha256": "326da66030c7bd07f8d925ac574cac18b77e73fe7dea31ec96641f587c2e29a0",
       "executable": false
     },
     {
@@ -94,8 +100,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/Engine/BoundedFile.swift",
-      "bytes": 1491,
-      "sha256": "f9944f593cbfee59fa7b0bdb73076c1ede357b87bc86d2f482d365a9d4f3e829",
+      "bytes": 1686,
+      "sha256": "ded3121b6bccb905bbd4d1690d0f227964e2175cb31fb60b664f7245270c66e8",
       "executable": false
     },
     {
@@ -120,6 +126,12 @@
       "path": "DevDock/Sources/DevDock/Engine/GitHubLookup.swift",
       "bytes": 3973,
       "sha256": "d76b20ef7493cab013385c5c94a5ca246e237891651fdca20a29d409550210bb",
+      "executable": false
+    },
+    {
+      "path": "DevDock/Sources/DevDock/Engine/HostMemoryBreakdown.swift",
+      "bytes": 2948,
+      "sha256": "0c8132473e432b4aaf376dfed01484e2d11a2ac2198576b7980823771024de92",
       "executable": false
     },
     {
@@ -154,8 +166,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/Engine/ProcessInspector.swift",
-      "bytes": 8020,
-      "sha256": "3d1fc55b593b9bef7cba7bc68061dad98dd723a3d2e52e27a574dfeab12048a2",
+      "bytes": 8107,
+      "sha256": "5a167a5343ce504cc8280161ba205ffbd0037a719c7be8e369e30115d456a189",
       "executable": false
     },
     {
@@ -184,8 +196,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/Engine/ServerMonitor.swift",
-      "bytes": 18776,
-      "sha256": "59b22eec8a2f47916b997bc5d781b0df4516c8afe233134e4406c1f74c538058",
+      "bytes": 20226,
+      "sha256": "dc30e4982a72347060f5efb2911ce8992fcfb8634d19a6cfca841160140a9ddf",
       "executable": false
     },
     {
@@ -198,6 +210,12 @@
       "path": "DevDock/Sources/DevDock/Engine/SocketScanner.swift",
       "bytes": 3162,
       "sha256": "6678d8252a404c6c47946f3147edb71beba6863712125329b82316d059ff88b7",
+      "executable": false
+    },
+    {
+      "path": "DevDock/Sources/DevDock/Engine/StoppedHost.swift",
+      "bytes": 937,
+      "sha256": "dbf0d97dbacb59dc891dd6b175223f3f56b5b5de22d33eca7857460c28bdbf2a",
       "executable": false
     },
     {
@@ -220,8 +238,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/Terminal/TerminalApp.swift",
-      "bytes": 57974,
-      "sha256": "de309daf612419d082b5e8de72a5ed9a33db72cc11060bcada5a235b4cd4af69",
+      "bytes": 58004,
+      "sha256": "c609b4d916f948e5afc9e5f3afb0e651ed086b1f6608a6136e673855cab037a8",
       "executable": false
     },
     {
@@ -280,8 +298,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/UI/OnboardingView.swift",
-      "bytes": 20413,
-      "sha256": "63b802d822fa93a4e13b26fd474fb92a99679f192869495468357cfeb13f79e6",
+      "bytes": 20448,
+      "sha256": "8a0445b3be9a00dda33835b8fd493cc9b4708187d8af4dff402023425333515d",
       "executable": false
     },
     {
@@ -292,14 +310,14 @@
     },
     {
       "path": "DevDock/Sources/DevDock/UI/ServerDetailView.swift",
-      "bytes": 26406,
-      "sha256": "9403141a343ae04ac60ff16a3a6ee48fed0a262711f8ec856c07a2595b56440b",
+      "bytes": 26478,
+      "sha256": "46b3959260206aba74b9bf9fc233bb831e90b9f365ceb735e46943140fdf8b1a",
       "executable": false
     },
     {
       "path": "DevDock/Sources/DevDock/UI/ServersView.swift",
-      "bytes": 34924,
-      "sha256": "7ed1096bda7f0b2da257140835e0fa23aa2c8fcc1c75b3dbd85af358a5756169",
+      "bytes": 38474,
+      "sha256": "b302ad0614d74058c3ac02494e9423046af9ba04fe909af62c0cc210b25d34f5",
       "executable": false
     },
     {
@@ -316,8 +334,8 @@
     },
     {
       "path": "DevDock/Sources/DevDock/UI/SnapshotRenderer.swift",
-      "bytes": 9816,
-      "sha256": "6235959ab2343e265d4bc16af202077cfc620b01d38612a92da66cead90d06ce",
+      "bytes": 9868,
+      "sha256": "fece2c7651fecdcdcc6656bba2e51d63868784cacc2bf58f72fb7856cc86945c",
       "executable": false
     },
     {
@@ -333,6 +351,18 @@
       "executable": false
     },
     {
+      "path": "DevDock/Tests/DevDockTests/ActiveSessionTests.swift",
+      "bytes": 7115,
+      "sha256": "0e8acf3ff168c636ae5885c6851e30f73d06ab4e855fa5294c62c788e40da2c5",
+      "executable": false
+    },
+    {
+      "path": "DevDock/Tests/DevDockTests/ActivityHistoryTests.swift",
+      "bytes": 6903,
+      "sha256": "9928adf72350c9ce3cbf77b5f55bfa070aa0d006b5ba5d814e7ecadcdbda8c08",
+      "executable": false
+    },
+    {
       "path": "DevDock/Tests/DevDockTests/ContainerTests.swift",
       "bytes": 11463,
       "sha256": "615baeb0f867c2ab1173c9452bda3118d1b33c4cff539a473c442381a125598c",
@@ -340,8 +370,8 @@
     },
     {
       "path": "DevDock/Tests/DevDockTests/LayoutTests.swift",
-      "bytes": 4644,
-      "sha256": "2fe15cf371de461358211b88bfbcd41e5bfc3cea1b507ae801bd8fcb7b6b1dca",
+      "bytes": 7601,
+      "sha256": "df21055bec1cd398227d319599085bbaff282c65eceadef4a52439d4d0dd7f38",
       "executable": false
     },
     {
@@ -370,8 +400,8 @@
     },
     {
       "path": "DevDock/Tests/DevDockTests/ScanEngineTests.swift",
-      "bytes": 32616,
-      "sha256": "65b331a35321204c4dd5b71b15b39e874c7a909d426c287825b8f1b55edffd25",
+      "bytes": 29801,
+      "sha256": "f92c628bebd3125f86d955b24fb51d4bfdcbcd482f9bfc56b1d541277e45564f",
       "executable": false
     },
     {
@@ -478,8 +508,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 5359,
-      "sha256": "66f948d1242697cb859f349d0ceb54151d17ecced738dbcf92953f627f1592fd",
+      "bytes": 6664,
+      "sha256": "192354a84e789da530f3c39933c953fed7f99b7ca6e42da4595b104a98612cae",
       "executable": false
     },
     {
@@ -490,14 +520,14 @@
     },
     {
       "path": "app/components/App.tsx",
-      "bytes": 41701,
-      "sha256": "e0a1254df715c5866f672779cbe28c6406c20aaf86f15b9fec8bc0f5e8acf0ae",
+      "bytes": 43536,
+      "sha256": "f78cce7322a00e6c5aa03978b188a58d5c98c37232cb818056bd59ef636c68ae",
       "executable": false
     },
     {
       "path": "app/components/Copy.tsx",
-      "bytes": 7008,
-      "sha256": "8dcea4cb586f8feda3029e138aa01184f29be78b6dd08c30553910e6bf9e8c87",
+      "bytes": 7254,
+      "sha256": "8fc03cf00604618f4cf6e8784b9505be64592d71fc78e64171600a13e24ef4b8",
       "executable": false
     },
     {
@@ -544,14 +574,14 @@
     },
     {
       "path": "app/components/icons.tsx",
-      "bytes": 11805,
-      "sha256": "8ef6bbea81127e12f77cda15c170eca93fb675c19418c8b13447b196b0538baf",
+      "bytes": 12429,
+      "sha256": "9db3cecab1c99dabefad4f90d5c23780bbb079146750d9948537838ed97072aa",
       "executable": false
     },
     {
       "path": "app/components/landing.module.css",
-      "bytes": 33961,
-      "sha256": "64262854aa5b72515a0dc05f7538f045432630f90eaa683f0d8ce849dbc8d4dc",
+      "bytes": 35893,
+      "sha256": "c11b1408db241320a1d93da9cd56a80c3d2cb3f1ba0c0e5fb3f028d16ad4ad26",
       "executable": false
     },
     {
@@ -568,8 +598,8 @@
     },
     {
       "path": "app/components/servers.ts",
-      "bytes": 16332,
-      "sha256": "962d5cd4c32aef2329d4d43ee136d4c8b31eecc27a4aff214be9c83a2193091b",
+      "bytes": 18475,
+      "sha256": "88edbe12d4ff002763dcd621f8047d7b563b02439621db1327f929382f12ee08",
       "executable": false
     },
     {
@@ -580,8 +610,8 @@
     },
     {
       "path": "app/guides/Chrome.tsx",
-      "bytes": 3996,
-      "sha256": "16ce09014af258be4f2eda747fc9fade884d134dd38c7eac88ca604b8f761ffb",
+      "bytes": 4332,
+      "sha256": "0c04706e49c4a043b344af30c0985a856578b8b23335db32c0a719d400b96d97",
       "executable": false
     },
     {
@@ -652,8 +682,8 @@
     },
     {
       "path": "content/devdock.md",
-      "bytes": 9341,
-      "sha256": "842446ffa96c891373ea8342245730f18e2ed8a2ac435eaa8a3773163a4cc480",
+      "bytes": 10957,
+      "sha256": "7cd2536217b04dbb249d26f89f514c663a36a900fe1e41ac300959a0f4cf0f08",
       "executable": false
     },
     {
@@ -664,14 +694,14 @@
     },
     {
       "path": "content/guides/claude-code-dev-server-left-running.md",
-      "bytes": 5102,
-      "sha256": "1f8126715a65efce11d66babc58155974be360619c18c4e92b74cce0a68def67",
+      "bytes": 5508,
+      "sha256": "bf5e97d1f91ff7f51873d7af3b4c088f58ea4159f6382ff57ff813a5a2da4973",
       "executable": false
     },
     {
       "path": "content/guides/dev-server-memory-leak-mac.md",
-      "bytes": 5022,
-      "sha256": "6cb04d65b6192320fd5744d48b32f0c232662c604ea33a9a0325ad2b8ff91de6",
+      "bytes": 5390,
+      "sha256": "5e74c31ee811000cb9f7077919dada4cad5bee580b9a2196e3c4892bf93d6864",
       "executable": false
     },
     {
@@ -723,6 +753,12 @@
       "executable": false
     },
     {
+      "path": "docs/audit/ACTIVITY-MEMORY.md",
+      "bytes": 5297,
+      "sha256": "0c24966d5c41569846bc8118c70ceed6dc4affb7a1822e8a0c163c5ae5efa8bf",
+      "executable": false
+    },
+    {
       "path": "docs/audit/PLAN.md",
       "bytes": 614,
       "sha256": "36f04077de03bda3f8d4c68440d44eb2ef36cebb1eb3fff1a8e16d047c764289",
@@ -736,8 +772,8 @@
     },
     {
       "path": "docs/audit/UI-CLEANUP.md",
-      "bytes": 3296,
-      "sha256": "9374a776b43b8d41c46a28ffb36dc291749cfb4acaab2f85537d4c743e7ee450",
+      "bytes": 3497,
+      "sha256": "a3d7f6a35a65523299c1673dd86c4d19697f43f2e26c7912473ed37558504dbf",
       "executable": false
     },
     {
@@ -879,9 +915,15 @@
       "executable": false
     },
     {
+      "path": "docs/images/agent-sessions.png",
+      "bytes": 24706,
+      "sha256": "9de687ac038278726e8039557f27cb55ce549ff0fc4626b240457b7feb8d0b29",
+      "executable": false
+    },
+    {
       "path": "docs/images/audited-servers.png",
-      "bytes": 69669,
-      "sha256": "298719ee63274a893da7b514891dc9478a1e9ac6b3f2cc19830cc90876f272fc",
+      "bytes": 19374,
+      "sha256": "4db76b930c0f7b9ef634db04d4ab5ea27001bc8f1dda9dd8f493691dfac69db8",
       "executable": false
     },
     {
@@ -897,6 +939,12 @@
       "executable": false
     },
     {
+      "path": "docs/images/memory-breakdown.png",
+      "bytes": 27503,
+      "sha256": "eae66554d2e3158af424ebbc0132de4dddc4052ed865e04b5f5826cafd3236f1",
+      "executable": false
+    },
+    {
       "path": "docs/images/servers.jpg",
       "bytes": 179799,
       "sha256": "8022acb73d04203073b2b9313f16595928ad3ecc939aa4b7af8567a3e1f57745",
@@ -906,6 +954,12 @@
       "path": "docs/images/sessions.jpg",
       "bytes": 129339,
       "sha256": "95330e4bb6d68ef771e54bad4cb6f949183bee9ffa0971b51c2e2982cf729292",
+      "executable": false
+    },
+    {
+      "path": "docs/images/stopped-services.png",
+      "bytes": 33313,
+      "sha256": "37d3bf21e2ed345e9ba7d5bf31a9d60e4329344b18d6cdde6ddfda293286f288",
       "executable": false
     },
     {
@@ -1096,8 +1150,8 @@
     },
     {
       "path": "public/screenshot.png",
-      "bytes": 69669,
-      "sha256": "298719ee63274a893da7b514891dc9478a1e9ac6b3f2cc19830cc90876f272fc",
+      "bytes": 27503,
+      "sha256": "eae66554d2e3158af424ebbc0132de4dddc4052ed865e04b5f5826cafd3236f1",
       "executable": false
     },
     {
@@ -1150,8 +1204,8 @@
     },
     {
       "path": "scripts/check-server-resources.mjs",
-      "bytes": 1393,
-      "sha256": "2d697bd350c681431f235dc38a3b589a0bc08592445a5aa07c021e9591214153",
+      "bytes": 2366,
+      "sha256": "b7860ef854fdaa2c958d2c7e5c3102402237fefdbd02b37f1cd1a80f4ac9aec0",
       "executable": false
     },
     {
@@ -1210,8 +1264,8 @@
     },
     {
       "path": "tests/web/security.spec.ts",
-      "bytes": 3779,
-      "sha256": "4c8d77d36a16ca1c6fe93f9df89c010591ac55eb21d735f2db658ed1cec11ab7",
+      "bytes": 8424,
+      "sha256": "4c840ac6f507b8cdd41d9007925d047fd3b0732ee84f9c87a5f76e69eabc83a4",
       "executable": false
     },
     {

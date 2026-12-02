@@ -31,7 +31,7 @@ export function Cta({ stars, location }: { stars: number | null; location: strin
   return (
     <div className={styles.cta}>
       <div className={styles.ctaButtons}>
-        <a className={styles.download} href={DOWNLOAD_URL} download>
+        <a className={styles.download} href={DOWNLOAD_URL}>
           <AppleIcon />
           Download for macOS
         </a>
@@ -55,7 +55,7 @@ const TOOLS = [
 
 const COMMANDS = [
   { name: 'wtp', detail: 'Browse, open and stop servers' },
-  { name: 'wtp list', detail: 'Print them and exit' },
+  { name: 'wtp list --port 3000', detail: 'Look up one port' },
   { name: 'wtp list --json', detail: 'For scripts and agents' },
   { name: 'wtp language en', detail: 'Use English throughout' },
 ]
@@ -73,8 +73,7 @@ export function SectionCopy({ index, stars }: { index: number; stars: number | n
         <div className={styles.copy}>
           <h1 className={styles.headline}>Every dev server on your Mac, in the menu bar.</h1>
           <p className={styles.body}>
-            What it is, what branch it’s on, which agent started it, and what it’s costing you. Stop the ones you forgot
-            about in one click.
+            See the branch, agent session, and resource usage for each active listener. Review and stop a service when you’re done with it. Open history for stopped containers and previous hosts, or hover over the memory bar for a breakdown of Mac memory use.
           </p>
           <Cta stars={stars} location="hero" />
         </div>
@@ -86,7 +85,7 @@ export function SectionCopy({ index, stars }: { index: number; stars: number | n
           <h2 className={styles.headline}>Knows which agent started it.</h2>
           <p className={styles.body}>
             Servers launched by Claude Code, Codex, Conductor or Pane link back to the session that started them. Pick up
-            the conversation or check the branch.
+            the conversation or check the branch. Open Sessions for separate, read-only agent activity, even without a server.
           </p>
           <ul className={styles.list}>
             {TOOLS.map((tool) => (

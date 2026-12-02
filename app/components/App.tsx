@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import styles from './landing.module.css'
-import { AMBER, BackIcon, Chevron, ClaudeIcon, CodexIcon, Colon, ContainerIcon, DotGrid, OpenIcon, PauseIcon, PlayIcon, ServiceIcon } from './icons'
+import { AMBER, BackIcon, Chevron, ClaudeIcon, CodexIcon, Colon, ContainerIcon, DotGrid, HistoryIcon, SessionsIcon, OpenIcon, PauseIcon, PlayIcon, ServiceIcon } from './icons'
 import { type AppLanguageCode, type Localizer, localizer } from './languages'
 import { GET_IT, TERMINAL } from './sections'
 import {
@@ -12,8 +12,7 @@ import {
   SERVERS,
   SERVER_SORTS,
   OTHER_APPS,
-  OTHER_MEMORY,
-  SYSTEM_MEMORY,
+  hostMemoryBreakdown,
   cpuBars,
   formatMemory,
   formatTotal,
@@ -30,7 +29,7 @@ import {
 // A working copy of the DevDock popover. Scrolling picks the view for each
 // section; clicking around works like the real app until the next section.
 
-type View = { name: 'list' } | { name: 'detail'; port: string } | { name: 'cleanUp' } | { name: 'pauseMany' }
+type View = { name: 'sessions' } | { name: 'history' } | { name: 'list' } | { name: 'detail'; port: string } | { name: 'cleanUp' } | { name: 'pauseMany' }
 
 const SECTION_VIEWS: View[] = [
   { name: 'list' },
@@ -44,8 +43,6 @@ const SECTION_VIEWS: View[] = [
 
 // The Terminal section shows `wtp` instead, and the last section the dot matrix.
 const opensPopover = (section: number) => section !== GET_IT && section !== TERMINAL
-
-const ramShare = (mb: number) => `${((mb / SYSTEM_MEMORY) * 100).toFixed(1)}%`
 
 const suggested = (running: string[], paused: string[] = []) =>
   SERVERS.filter((s) => s.cleanUp?.suggested && running.includes(s.port) && !paused.includes(s.port)).map((s) => s.port)
@@ -134,14 +131,11 @@ export function useDemo(section: number) {
   const shown: View = view.name === 'detail' && !running.includes(view.port) && !SERVERS.find(s => s.port === view.port)?.container ? { name: 'list' } : view
 
   return {
-    running: SERVERS.filter((s) => running.includes(s.port) || s.container).map((s): Server => {
-      if (s.container && !running.includes(s.port)) return {
-        ...s, stopped: true, status: 'idle', memory: 0, cpu: 0, spark: '',
-        processes: s.processes.map(p => ({ ...p, memory: 0, cpu: 0 })),
-        lines: () => ({ context: 'Stopped', running: 'Stopped' }),
-      }
-      return paused.includes(s.port) ? pausedServer(s) : s
-    }),
+    running: SERVERS.filter(s => running.includes(s.port)).map(s => paused.includes(s.port) ? pausedServer(s) : s),
+    stopped: SERVERS.filter(s => !running.includes(s.port)).map((s): Server => ({
+      ...s, stopped: true, status: 'idle', memory: 0, cpu: 0, spark: '',
+      processes: [], lines: () => ({ context: 'Stopped', running: 'Stopped' }),
+    })),
     view: shown,
     direction,
     open,
@@ -188,14 +182,16 @@ export function AppPopover({ demo, language = 'en' }: { demo: Demo; language?: A
   const { view, direction } = demo
   const l = localizer(language)
   const key =
-    view.name === 'detail'
+    view.name === 'sessions' ? 'sessions' : view.name === 'history' ? 'history' : view.name === 'detail'
       ? `detail-${view.port}`
       : demo.running.length
         ? 'list'
         : 'empty'
 
   let content: ReactNode
-  if (view.name === 'detail') content = <DetailView demo={demo} server={demo.running.find((s) => s.port === view.port)!} l={l} />
+  if (view.name === 'detail') content = <DetailView demo={demo} server={[...demo.running, ...demo.stopped].find((s) => s.port === view.port)!} l={l} />
+  else if (view.name === 'sessions') content = <SessionsView demo={demo} />
+  else if (view.name === 'history') content = <HistoryView demo={demo} />
   else content = <ListView demo={demo} l={l} />
 
   return (
@@ -250,9 +246,11 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
   const cleaning = demo.view.name === 'cleanUp'
   const pausing = demo.view.name === 'pauseMany'
   const selecting = cleaning || pausing
-  const [focus, setFocus] = useState<string | null>(null)
   const [hoveredRow, setHoveredRow] = useState<string | null>(null)
   const [cpuAll, setCpuAll] = useState(false)
+  const [memoryFocus, setMemoryFocus] = useState<string | null>(null)
+  const memorySegments = hostMemoryBreakdown(demo.running, [...OTHER_APPS.filter(a => a.id !== 'rest'), { id: 'docker', name: 'Docker', memory: 4096 }], 13.2 * 1024, 16 * 1024)
+  const focusedMemory = memorySegments.find(s => s.id === memoryFocus)
   const resources = serverResources(demo.running)
   const total = resources.memory
   const cpu = Math.round(resources.cpu / 8)
@@ -264,125 +262,52 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
   const visible = sections.flatMap((section) => section.servers)
   const chosen = visible.filter((s) => demo.selected.includes(s.port))
   const freed = serverResources(chosen).memory
-  const focusedServer = demo.running.find((s) => s.port === focus)
-  const focusedApp = OTHER_APPS.find((app) => app.id === focus)
-  const focusedMemory = focusedServer?.memory ?? focusedApp?.memory
-  const [value, unit] = (
-    focusedServer ? formatMemory(focusedServer.memory) : formatTotal(focusedMemory ?? (selecting ? freed : total))
-  ).split(' ')
-  const activePort = focus ?? hoveredRow
   const activate = (port: string) => {
     if (selecting) demo.toggleSelected(port)
     else {
-      setFocus(null)
       demo.go({ name: 'detail', port }, 1)
     }
   }
 
   return (
     <>
-      <div className={styles.popHead}>
-        <Header
-          title={
-            focusedServer
-              ? `${focusedServer.name} :${focusedServer.port}`
-              : (focusedApp?.id === 'rest' ? l.text('Everything else') : (focusedApp?.name ?? l.text(cleaning ? 'Clean up' : pausing ? 'Pause multiple' : 'Servers')))
-          }
-        />
-        <div className={styles.popDisplay}>
-          <span className={styles.popBig}>{value}</span>
-          <span className={styles.popUnit}>{unit}</span>
-          <span className={styles.summaryDetail}>
-            {focusedMemory !== undefined ? (
-              <span className={focusedApp?.id === 'rest' ? styles.t2 : styles.mono}>
-                {focusedApp?.id === 'rest'
-                  ? l.text('System and smaller apps')
-                  : focusedServer
-                    ? l.format('%@ of RAM · CPU %@', ramShare(focusedMemory), `${focusedServer.cpu}%`)
-                    : l.format('%@ of RAM', ramShare(focusedMemory))}
-              </span>
-            ) : pausing ? (
-              chosen.length ? (
-                <span className={styles.mono}>{l.format('%@ of RAM · CPU %@', ramShare(freed), `${serverResources(chosen).cpu}%`)}</span>
-              ) : (
-                <span className={styles.t2}>{l.text('Pick servers to pause')}</span>
-              )
-            ) : cleaning ? (
-              <span className={styles.t2}>
-                {chosen.length ? l.format('freed by stopping %d', chosen.length) : l.text('Pick servers to stop')}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className={styles.cpuToggle}
-                onClick={() => setCpuAll((v) => !v)}
-                title={l.text(
-                  cpuAll ? 'Whole Mac. Click for servers only.' : 'Dev servers, as a share of the whole Mac. Click for all.',
-                )}
-              >
+      <div className={!demo.running.length && !selecting ? styles.emptyHead : styles.popHead}>
+        <Header title={l.text(cleaning ? 'Clean up' : pausing ? 'Pause multiple' : 'Servers')} />
+        {(demo.running.length > 0 || selecting) && <>
+          {!selecting && <span className={`${styles.caption} ${styles.t2}`}>Mac memory used</span>}
+          <div className={styles.popDisplay}>
+            <span className={styles.popBig}>{selecting ? formatTotal(freed).split(' ')[0] : '13.2'}</span>
+            <span className={styles.popUnit}>{selecting ? formatTotal(freed).split(' ')[1] : 'GB / 16 GB'}</span>
+          </div>
+          {!selecting && <>
+            <div className={styles.shareBar} role="group" aria-label="Mac memory usage: 13.2 GB used of 16 GB; host breakdown estimates">
+              {memorySegments.map(segment => {
+                const description = `${segment.name} · ${formatMemory(segment.measured ?? segment.chart)} ${segment.kind === 'native' || segment.kind === 'app' ? 'host process footprint. Segment width is estimated; shared/compressed memory can overlap.' : segment.kind === 'other' ? 'estimated remainder' : 'available Mac RAM'}`
+                return <button type="button" key={segment.id} className={styles.memorySegment}
+                  style={{ flexGrow: segment.chart, minWidth: 0, color: segment.port ? portColor(segment.port) : undefined }}
+                  data-raised={segment.kind === 'native' || undefined} data-available={segment.kind === 'available' || undefined}
+                  data-focused={memoryFocus === segment.id || (!memoryFocus && segment.port === hoveredRow)}
+                  data-dim={memoryFocus !== null && memoryFocus !== segment.id}
+                  data-host-segment={segment.id} title={description} aria-label={description}
+                  onMouseEnter={() => setMemoryFocus(segment.id)} onMouseLeave={() => setMemoryFocus(null)}
+                  onFocus={() => setMemoryFocus(segment.id)} onBlur={() => setMemoryFocus(null)} />
+              })}
+            </div>
+            <div className={styles.hostMemoryHover} role="status">
+              <span>{focusedMemory?.name ?? 'Host breakdown (estimated)'}</span>
+              <span>{focusedMemory ? `${formatMemory(focusedMemory.measured ?? focusedMemory.chart)} ${focusedMemory.kind === 'native' || focusedMemory.kind === 'app' ? 'footprint' : focusedMemory.kind === 'other' ? 'estimated' : 'available'}` : 'Hover to inspect'}</span>
+            </div>
+            <div className={styles.hostMemoryDetails}>
+              <span>Servers {formatMemory(total)}</span>
+              <button type="button" className={styles.cpuToggle} onClick={() => setCpuAll(v => !v)} title={l.text(cpuAll ? 'Whole Mac. Click for servers only.' : 'Dev servers, as a share of the whole Mac. Click for all.')}>
                 <span className={styles.t3}>{l.text(cpuAll ? 'CPU (all)' : 'CPU (servers)')}</span>
                 <span className={`${styles.mono} ${styles.t2}`}>{cpuAll ? cpu + 18 : cpu}%</span>
               </button>
-            )}
-          </span>
-        </div>
-        <div className={styles.shareBar} aria-label="Mac memory usage">
-          {visible.map((s) => (
-            <button
-              key={s.port}
-              type="button"
-              className={styles.memorySegment}
-              style={{ flexGrow: resources.memoryByPort.get(s.port) ?? 0, color: portColor(s.port) }}
-              data-raised
-              data-focused={activePort === s.port}
-              data-dim={
-                (activePort !== null && activePort !== s.port) ||
-                (selecting && !demo.selected.includes(s.port) && activePort !== s.port)
-              }
-              aria-label={`${s.name} :${s.port} · ${formatMemory(s.memory)}`}
-              aria-pressed={selecting ? demo.selected.includes(s.port) : undefined}
-              onMouseEnter={() => setFocus(s.port)}
-              onMouseLeave={() => setFocus(null)}
-              onFocus={() => setFocus(s.port)}
-              onBlur={() => setFocus(null)}
-              onClick={() => activate(s.port)}
-            />
-          ))}
-          {OTHER_APPS.map((app) => (
-            <span
-              key={app.id}
-              className={styles.memorySegment}
-              style={{ flexGrow: app.memory }}
-              tabIndex={0}
-              role="img"
-              aria-label={app.id === 'rest' ? l.format('Everything else · %@', formatMemory(app.memory)) : `${app.name} · ${formatMemory(app.memory)}`}
-              data-focused={focus === app.id}
-              onMouseEnter={() => setFocus(app.id)}
-              onMouseLeave={() => setFocus(null)}
-              onFocus={() => setFocus(app.id)}
-              onBlur={() => setFocus(null)}
-            />
-          ))}
-          <span
-            className={styles.freeMemory}
-            style={{ flexGrow: SYSTEM_MEMORY - total - OTHER_MEMORY }}
-            title={l.format('Free · %@', formatMemory(SYSTEM_MEMORY - total - OTHER_MEMORY))}
-          />
-        </div>
-        <div className={styles.memoryLegend}>
-          <span>
-            <i data-servers />
-            {l.text('Servers')} <b>{formatTotal(total)}</b>
-          </span>
-          <span>
-            <i />
-            {l.text('Other apps')} <b>{formatTotal(OTHER_MEMORY)}</b>
-          </span>
-          <span>
-            <i data-free />
-            {l.text('Free')} <b>{l.format('%@ of %@', formatTotal(SYSTEM_MEMORY - total - OTHER_MEMORY).split(' ')[0], '16 GB')}</b>
-          </span>
-        </div>
+            </div>
+            {demo.running.some(s => s.container) && <p className={styles.vmMemoryNote}>Container RAM is measured inside the VM. Docker’s host memory is already part of Mac usage.</p>}
+          </>}
+          {selecting && <span className={styles.t2}>{pausing ? 'Pick servers to pause' : 'Pick servers to stop'}</span>}
+        </>}
       </div>
 
       {visible.length > 0 && (
@@ -407,9 +332,9 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
         {!demo.running.length && (
           <div className={styles.emptyState}>
             <DotGrid size={48} />
-            <span className={styles.t2}>{l.text('Nothing listening')}</span>
+            <span className={styles.t2}>{l.text('Nothing running')}</span>
             <span className={`${styles.caption} ${styles.t3}`}>
-              {l.format('Dev servers on ports %d–%d show up here.', 1, 65535)}
+              Stopped services are in history.
             </span>
           </div>
         )}
@@ -442,8 +367,7 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
                 tabIndex={0}
                 className={styles.serverRow}
                 data-interactive
-                data-dim={s.status === 'idle' || (s.status === 'paused' && hoveredRow !== s.port) || (focus !== null && focus !== s.port)}
-                data-focused={focus === s.port}
+                data-dim={s.status === 'idle' || (s.status === 'paused' && hoveredRow !== s.port)}
                 data-cleaning={selecting}
                 aria-pressed={selecting ? demo.selected.includes(s.port) : undefined}
                 aria-label={`${selecting ? 'Select' : 'View'} ${shortBranch(s.branch)} on port ${s.port}`}
@@ -554,13 +478,7 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
         ))}
       </div>
 
-      {!demo.running.length ? (
-        <div className={`${styles.popSection} ${styles.actions}`}>
-          <button type="button" className={styles.primaryAction} onClick={demo.restartAll}>
-            Start the demo servers again
-          </button>
-        </div>
-      ) : pausing ? (
+      {pausing ? (
         <div className={`${styles.popSection} ${styles.actions}`}>
           <button type="button" className={styles.secondaryAction} onClick={() => demo.go({ name: 'list' }, -1)}>
             {l.text('Cancel')}
@@ -599,6 +517,7 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
       ) : (
         <div className={`${styles.popSection} ${styles.popFooter}`}>
           <span className={styles.footerActions}>
+            {demo.running.length > 0 && <>
             <button type="button" className={styles.chip} onClick={() => demo.go({ name: 'cleanUp' }, 1)}>
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
                 <path
@@ -618,7 +537,15 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
               <PauseIcon />
               <span className={styles.popTitle}>{l.text('Pause multiple')}</span>
             </button>
+            </>}
           </span>
+          <button type="button" className={styles.historyButton} aria-label="Show sessions" title="Claude Code and Codex activity" onClick={() => demo.go({ name: 'sessions' }, 1)}>
+            <SessionsIcon />{!demo.running.length && 'Sessions'}
+          </button>
+          <button type="button" className={styles.historyButton} aria-label="Show stopped services" title="Show stopped containers and previously seen hosts" onClick={() => demo.go({ name: 'history' }, 1)}>
+            <HistoryIcon />
+            {!demo.running.length && <>Stopped services <span className={styles.chipCount}>{demo.stopped.length || ''}</span></>}
+          </button>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
             <path
               d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
@@ -634,6 +561,47 @@ function ListView({ demo, l }: { demo: Demo; l: Localizer }) {
       )}
     </>
   )
+}
+
+function SessionsView({ demo }: { demo: Demo }) {
+  const samples = [
+    { kind: 'claude' as Agent, name: 'Claude Code', folder: 'sample-api', id: 'a1b2c3d4', pid: 41201 },
+    { kind: 'codex' as Agent, name: 'Codex', folder: 'sample-web', id: 'e5f6a7b8', pid: 41202 },
+  ]
+  return <>
+    <div className={styles.emptyHead}><Header title="Sessions" onBack={() => demo.go({ name: 'list' }, -1)} backLabel="Back to servers" /></div>
+    <div className={`${styles.popSection} ${styles.rowList}`}>
+      {samples.map(session => <div className={styles.sessionRow} key={session.id}>
+        <AgentIcon agent={session.kind} />
+        <div className={styles.sessionMetadata}><strong>{session.name}</strong><span>{session.folder} · Active session</span><small>Session {session.id} · PID {session.pid}</small></div>
+      </div>)}
+    </div>
+    <div className={`${styles.popSection} ${styles.historyNote}`}>Read-only agent activity · separate from the server count</div>
+  </>
+}
+
+function HistoryView({ demo }: { demo: Demo }) {
+  const containers = demo.stopped.filter(s => s.container)
+  const hosts = demo.stopped.filter(s => !s.container)
+  return <>
+    <div className={styles.emptyHead}><Header title="Stopped services" onBack={() => demo.go({ name: 'list' }, -1)} backLabel="Back to servers" /></div>
+    <div className={`${styles.popSection} ${styles.rowList}`}>
+      {!demo.stopped.length && <div className={styles.emptyState}><HistoryIcon /><span className={styles.t2}>No stopped services</span></div>}
+      {[
+        { rows: containers, title: 'Containers', caption: 'Configured ports · not listening' },
+        { rows: hosts, title: 'Previous hosts', caption: 'Seen this app session · start again from your terminal' },
+      ].map(({ rows, title, caption }) => rows.length > 0 && <Fragment key={title}>
+          <div className={styles.historyHeading}><strong>{title}</strong><span>{caption}</span></div>
+          {rows.map(s => <div key={s.port} className={styles.serverRow} data-stopped-service={s.port}>
+            <span className={styles.portLabel}><span className={styles.rowPort} style={{ color: portColor(s.port) }}>:{s.port}</span></span>
+            <span className={styles.rowMain}><span className={styles.rowName}>{s.name}</span><span className={styles.rowContext}>Stopped · {s.container?.image ?? s.branch}</span></span>
+            {s.container && <button type="button" className={styles.rowAction} aria-label="Start container" title="Start container" onClick={() => demo.togglePause(s.port)}><PlayIcon /></button>}
+          </div>)}
+        </Fragment>
+      )}
+    </div>
+    <div className={`${styles.popSection} ${styles.historyNote}`}><HistoryIcon />Stopped items do not count as running.</div>
+  </>
 }
 
 function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Localizer }) {

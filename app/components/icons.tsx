@@ -231,3 +231,16 @@ export function BatteryIcon() {
     </svg>
   )
 }
+
+// Matches the native clock.arrow.circlepath history affordance.
+export function HistoryIcon() {
+  return <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden>
+    <path d="M3 5.5A7 7 0 1 1 3 14M3 2v4h4M10 6v4l2.5 1.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+}
+
+export function SessionsIcon() {
+  return <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden>
+    <path d="M3 3h10a2 2 0 0 1 2 2v6H8l-4 3v-3H3V3ZM9 14h4l3 3v-3h1V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+}

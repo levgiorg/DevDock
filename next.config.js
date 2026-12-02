@@ -1,10 +1,6 @@
 const fs = require('fs')
 const path = require('path')
 
-// CI builds the download into public/ for each production deploy; it's never
-// checked in. Local previews serve only the locally built DevDock artifact.
-// Production builds cannot run without it (scripts/check-download.mjs).
-
 // The Mac app's version, for the site's structured data (lib/content.ts). CI builds
 // with the whole repo; anywhere the app source is missing, the version is left out.
 let appVersion = ''
@@ -28,8 +24,10 @@ const nextConfig = {
   },
   async redirects() {
     // The download was a zip before 2.4. Keep old links working.
-    const legacy = { source: '/DevDock.zip', destination: '/DevDock.dmg', permanent: false }
-    return [legacy]
+    const destination = fs.existsSync(path.join(__dirname, 'public/DevDock.dmg'))
+      ? '/DevDock.dmg'
+      : 'https://github.com/levgiorg/DevDock/releases'
+    return ['/DevDock.zip', '/download'].map(source => ({ source, destination, permanent: false }))
   },
 }
 

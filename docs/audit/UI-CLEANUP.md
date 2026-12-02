@@ -1,5 +1,7 @@
 # Native layout and integration cleanup
 
+The later active-only Home, history, Sessions and memory presentation changes are documented in [Activity and memory](ACTIVITY-MEMORY.md). Current product screenshots reflect that later presentation.
+
 The reported screenshots exposed an overflowing minimum width in server rows. The stopped-container message and long control-warning context were forced onto an unshrinkable line. The hover action slot also changed from 40 to 70 points. A parent with a fixed 400-point width could therefore center oversized content and clip both edges.
 
 The row now uses a flexible text column with single-line truncation and full-context tooltips. Stopped-container rows show a concise status. The activity/action slot remains 70 points in both states. Memory text and the legend fit their available width. The website demonstration mirrors the stable slot and stopped status.

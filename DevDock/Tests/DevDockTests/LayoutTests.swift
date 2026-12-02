@@ -57,7 +57,7 @@ struct LayoutTests {
             let fixtureMonitor = ServerMonitor(initialServers: (0..<8).map { fixture(stopped: true, port: 54330 + $0) })
             let app = NSApplication.shared
             app.appearance = NSAppearance(named: .darkAqua)
-            let view = ServersView(monitor: fixtureMonitor, openServer: { _ in }, openSettings: {})
+            let view = ServersView(monitor: fixtureMonitor, showingHistory: true, openServer: { _ in }, openSettings: {})
                 .frame(width: Theme.popoverWidth)
                 .background(Theme.popoverBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -71,5 +71,44 @@ struct LayoutTests {
     @Test func onboardingContainsOnlyLocalSetupAndPrivacySteps() {
         #expect(OnboardingStep.allCases == [.welcome, .leaks, .tools, .terminal, .usage, .done])
         #expect(OnboardingStep(rawValue: OnboardingStep.tools.rawValue + 1) == .terminal)
+    }
+
+    @Test func homeAndHistoryFitThePopover() {
+        let app = NSApplication.shared
+        app.appearance = NSAppearance(named: .darkAqua)
+        var native = fixture(stopped: false, port: 3000)
+        native.container = nil
+        native.project = ProjectInfo(name: "sample-web", branch: "main")
+        native.memory = 128 * 1024 * 1024
+        native.processes = [ServerProcess(pid: native.pid, name: "node", depth: 0, memory: native.memory)]
+        let monitor = ServerMonitor(initialServers: [native, fixture(stopped: true)])
+        monitor.updateServers([fixture(stopped: true)])
+        for (name, servers, history, sessions) in [
+            ("empty-home", [fixture(stopped: true)], false, false),
+            ("service-history", [fixture(stopped: true)], true, false),
+            ("running-home", [native, fixture(stopped: true)], false, false),
+            ("empty-history", [], true, false),
+            ("sessions", [], false, true),
+        ] {
+            let sample = name == "service-history" ? monitor : ServerMonitor(initialServers: servers,
+                initialSessions: [ActiveAgentSession(kind: .claudeCode, pid: 41201, startedAt: Date(), directory: "/tmp/sample-api", sessionID: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"), ActiveAgentSession(kind: .codex, pid: 41202, startedAt: Date(), directory: "/tmp/sample-web", sessionID: nil)],
+                initialMemory: SystemMemory(total: 16 * 1024 * 1024 * 1024, used: 13 * 1024 * 1024 * 1024),
+                initialApps: [AppMemory(id: "docker", name: "Docker", bundlePath: nil, agent: nil, memory: 4 * 1024 * 1024 * 1024), AppMemory(id: "browser", name: "Browser", bundlePath: nil, agent: nil, memory: 2 * 1024 * 1024 * 1024)])
+            let view = ServersView(monitor: sample, showingHistory: history, showingSessions: sessions, openServer: { _ in }, openSettings: {})
+            let measured = Measurement()
+            let host = NSHostingView(rootView: ProposedWidth(width: Theme.popoverWidth, measurement: measured) { view })
+            host.frame = CGRect(x: 0, y: 0, width: Theme.popoverWidth, height: 600)
+            host.layoutSubtreeIfNeeded()
+            _ = host.fittingSize
+            #expect(measured.size.width <= Theme.popoverWidth + 0.5)
+            #expect(measured.size.height > 100 && measured.size.height < 620)
+            if let directory = ProcessInfo.processInfo.environment["DEVDOCK_UI_EVIDENCE"] {
+                let output = URL(fileURLWithPath: directory, isDirectory: true)
+                try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                SnapshotRenderer.renderWindow(view.frame(width: Theme.popoverWidth).background(Theme.popoverBackground),
+                    size: CGSize(width: Theme.popoverWidth, height: measured.size.height),
+                    to: output.appendingPathComponent("\(name).png"), styleMask: .borderless)
+            }
+        }
     }
 }

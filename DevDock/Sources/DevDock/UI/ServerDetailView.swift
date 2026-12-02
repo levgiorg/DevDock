@@ -71,6 +71,7 @@ struct ServerDetailView: View {
                             Usage.record(.stop)
                             if monitor.stop(server) { back() }
                         }
+                        .disabled(server.container?.isRunning == false)
                     }
                 }
             }

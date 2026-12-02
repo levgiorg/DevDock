@@ -4,7 +4,7 @@ import Foundation
 /// Monitored projects and session stores are read-only, untrusted inputs. Refuse
 /// FIFOs/devices and final-component symlinks, and never allocate an entire large file.
 enum BoundedFile {
-    static func read(_ path: String, limit: Int = 1_048_576, tail: Bool = false, complete: Bool = false) -> Data? {
+    static func read(_ path: String, limit: Int = 1_048_576, tail: Bool = false, complete: Bool = false, firstLine: Bool = false) -> Data? {
         guard limit > 0, limit <= 8 * 1024 * 1024, !path.utf8.contains(0) else { return nil }
         let fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { return nil }
@@ -20,6 +20,10 @@ enum BoundedFile {
             let count = Darwin.read(fd, &buffer, min(buffer.count, limit - data.count))
             if count == 0 { break }
             if count < 0 { if errno == EINTR { continue }; return nil }
+            if firstLine, let newline = buffer.prefix(count).firstIndex(of: 10) {
+                data.append(buffer, count: newline)
+                break
+            }
             data.append(buffer, count: count)
         }
         return data

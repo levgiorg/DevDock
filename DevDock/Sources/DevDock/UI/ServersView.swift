@@ -6,11 +6,8 @@ struct ServersView: View {
     let openSettings: () -> Void
 
     private let maxVisibleRows = 7
-    /// The memory-bar segment under the pointer.
-    @State private var focus: BarFocus?
-    /// Row under the pointer; lights up its bar segment without changing the header.
+    /// Hold row order under the pointer so actions never jump between services.
     @State private var hoveredRow: Int?
-    private var focusedPort: Int? { if case .server(let port) = focus { return port } else { return nil } }
     /// Clean up and Pause multiple are modes of this page: checkboxes slide in
     /// and the footer turns into Cancel / Stop or Pause.
     private enum SelectionMode { case cleanUp, pause }
@@ -21,11 +18,16 @@ struct ServersView: View {
     @State private var heldOrder: [Int]?
     @State private var selection: Set<Int> = []
     @State private var selectionIdentities: [Int: String] = [:]
+    @State private var showingHistory = false
+    @State private var showingSessions = false
+    @State private var memoryFocus: String?
 
-    init(monitor: ServerMonitor, startCleaning: Bool = false, openServer: @escaping (Server) -> Void, openSettings: @escaping () -> Void) {
+    init(monitor: ServerMonitor, startCleaning: Bool = false, showingHistory: Bool = false, showingSessions: Bool = false, openServer: @escaping (Server) -> Void, openSettings: @escaping () -> Void) {
         self.monitor = monitor
         self.openServer = openServer
         self.openSettings = openSettings
+        _showingHistory = State(initialValue: showingHistory)
+        _showingSessions = State(initialValue: showingSessions)
         _mode = State(initialValue: startCleaning ? .cleanUp : nil)
         let selected = startCleaning ? Self.suggestedSelection(monitor) : []
         _selection = State(initialValue: selected)
@@ -33,8 +35,21 @@ struct ServersView: View {
     }
 
     var body: some View {
+        Group {
+            if showingSessions { sessionsPage } else if showingHistory { historyPage } else { homePage }
+        }
+        .onChange(of: hoveredRow != nil) { _, holding in
+            heldOrder = holding ? visibleServers.map(\.port) : nil
+        }
+    }
+
+    private var homePage: some View {
         VStack(spacing: 0) {
-            summary
+            if monitor.runningServers.isEmpty && mode == nil {
+                PageHeader(title: "Servers").padding(Theme.inset)
+            } else {
+                summary
+            }
             if visibleServers.isEmpty {
                 SectionDivider()
             } else {
@@ -50,9 +65,6 @@ struct ServersView: View {
             SectionDivider()
             footer
         }
-        .onChange(of: hoveredRow != nil || focus != nil) { _, holding in
-            heldOrder = holding ? visibleServers.map(\.port) : nil
-        }
     }
 
     private var maxRowsHeight: CGFloat { CGFloat(maxVisibleRows) * 52 + 12 }
@@ -65,9 +77,9 @@ struct ServersView: View {
     private var sections: [ServerSection] {
         let servers: [Server]
         switch mode {
-        case .cleanUp: servers = monitor.servers.filter { !$0.isProtected }
+        case .cleanUp: servers = monitor.runningServers.filter { !$0.isProtected }
         case .pause: servers = pausableServers
-        case nil: servers = monitor.servers
+        case nil: servers = monitor.runningServers
         }
         guard let heldOrder else { return ServerSection.arrange(sort.sorted(servers), sort: sort) }
         let held = servers.sorted { (heldOrder.firstIndex(of: $0.port) ?? .max) < (heldOrder.firstIndex(of: $1.port) ?? .max) }
@@ -77,7 +89,7 @@ struct ServersView: View {
     private var visibleServers: [Server] { sections.flatMap(\.servers) }
 
     private var pausableServers: [Server] {
-        monitor.servers.filter { !$0.isProtected && !$0.isPaused && $0.container?.isRunning != false }
+        monitor.runningServers.filter { !$0.isProtected && !$0.isPaused }
     }
 
     private var selectedServers: [Server] {
@@ -88,103 +100,65 @@ struct ServersView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 10) {
-            summaryTitle
-            HStack(alignment: .center) {
-                let amount = summaryAmount
-                HStack(alignment: .lastTextBaseline, spacing: 4) {
-                    Text(amount.number).font(Theme.display).foregroundStyle(Theme.text1)
-                        .contentTransition(.numericText())
-                    Text(amount.unit).font(Theme.mono).foregroundStyle(Theme.text3)
+            PageHeader(title: mode == .cleanUp ? "Clean up" : mode == .pause ? "Pause multiple" : "Servers")
+            if mode == nil {
+                let breakdown = HostMemoryBreakdown(servers: monitor.runningServers, system: monitor.systemMemory, apps: monitor.otherApps)
+                Text("Mac memory used").font(Theme.caption).foregroundStyle(Theme.text2)
+                HStack(alignment: .lastTextBaseline, spacing: 5) {
+                    if let system = monitor.systemMemory {
+                        Text(Format.total(system.used).number).font(Theme.display).foregroundStyle(Theme.text1)
+                        Text("\(Format.total(system.used).unit) / \(Format.total(system.total).number) \(Format.total(system.total).unit)")
+                            .font(Theme.mono).foregroundStyle(Theme.text3)
+                    } else {
+                        Text("Measuring…").font(Theme.body).foregroundStyle(Theme.text3)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer()
-                summaryDetail
+                HostMemoryBar(monitor: monitor, breakdown: breakdown, focus: $memoryFocus, highlightedPort: hoveredRow)
+                    .frame(height: 16)
+                memoryHoverDetail(breakdown)
+                HStack {
+                    Text("Servers \(Format.bytesString(monitor.totalMemory))")
+                        .font(Theme.caption).foregroundStyle(Theme.text2)
+                    Spacer(minLength: 0)
+                    CPUToggle(monitor: monitor)
+                }
+                if monitor.runningServers.contains(where: { $0.container != nil }) {
+                    Text("Container RAM is measured inside the VM. Docker’s host memory is already part of Mac usage.")
+                        .font(Theme.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text(Format.bytesString(ServerResources(selectedServers).memory)).font(Theme.display).foregroundStyle(Theme.text1)
+                Text(mode == .pause ? "Pick servers to pause" : "Pick servers to stop")
+                    .font(Theme.body).foregroundStyle(Theme.text2)
             }
-            MemoryShareBar(servers: visibleServers, monitor: monitor, focus: $focus, highlightedPort: hoveredRow,
-                           selection: mode != nil ? selection : nil) { server in
-                if mode != nil { toggle(server.port) } else { openServer(server) }
-            }
-            .frame(height: 16)
-            MemoryLegend(monitor: monitor)
         }
         .padding(EdgeInsets(top: 12, leading: Theme.inset, bottom: 16, trailing: Theme.inset))
     }
 
-    /// Title row: the page name, or whatever bar segment is under the pointer.
-    @ViewBuilder private var summaryTitle: some View {
-        switch focus {
-        case .server(let port):
-            PageHeader(title: monitor.server(port: port).map { "\($0.project.name) :\(String($0.port))" } ?? L10n.text("Servers"))
-        case .app(let id):
-            let app = monitor.otherApps.first { $0.id == id }
-            HStack(spacing: 6) {
-                if let path = app?.bundlePath {
-                    Image(nsImage: AppIcons.icon(for: path)).resizable().frame(width: 16, height: 16)
-                } else if let agent = app?.agent {
-                    AgentGlyph(kind: agent, size: 12, color: Theme.text1)
-                } else {
-                    Image(systemName: "terminal").font(.system(size: 11)).foregroundStyle(Theme.text2)
+    private func memoryHoverDetail(_ breakdown: HostMemoryBreakdown) -> some View {
+        let segment = breakdown.segments.first { $0.id == memoryFocus }
+        return HStack(spacing: 6) {
+            if let path = segment?.app?.bundlePath {
+                Image(nsImage: AppIcons.icon(for: path)).resizable().frame(width: 14, height: 14)
+            } else if let kind = segment?.app?.agent {
+                AgentGlyph(kind: kind, size: 12)
+            }
+            Text(segment?.name ?? "Host breakdown (estimated)")
+                .font(Theme.caption).foregroundStyle(Theme.text2).lineLimit(1)
+            Spacer(minLength: 4)
+            Text(segment.map { item in
+                let value = item.measuredBytes ?? item.chartByteCount
+                let suffix: String
+                switch item.kind {
+                case .native, .app: suffix = " footprint"
+                case .other: suffix = " estimated"
+                case .available: suffix = " available"
                 }
-                Text(app?.name ?? L10n.text("App")).font(Theme.bodyMedium).foregroundStyle(Theme.text1).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 20)
-        case .rest:
-            HStack(spacing: 6) {
-                Image(systemName: "macbook").font(.system(size: 12)).foregroundStyle(Theme.text2)
-                Text(L10n.text("Everything else")).font(Theme.bodyMedium).foregroundStyle(Theme.text1)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 20)
-        case nil:
-            PageHeader(title: L10n.text(mode == .cleanUp ? "Clean up" : mode == .pause ? "Pause multiple" : "Servers"))
-        }
-    }
-
-    private var summaryAmount: (number: String, unit: String) {
-        switch focus {
-        case .server(let port): return Format.bytes(monitor.server(port: port)?.memory ?? 0)
-        case .app(let id): return Format.bytes(monitor.otherApps.first { $0.id == id }?.memory ?? 0)
-        case .rest: return Format.total(MemoryBreakdown(monitor: monitor).everythingElse)
-        case nil:
-            if mode != nil { return Format.total(ServerResources(selectedServers).memory) }
-            return Format.total(monitor.totalMemory)
-        }
-    }
-
-    @ViewBuilder private var summaryDetail: some View {
-        let ram = monitor.systemMemory?.total ?? 0
-        switch focus {
-        case .server(let port):
-            if let server = monitor.server(port: port) {
-                Text(L10n.format("%@ of RAM · CPU %@", share(server.memory, of: ram), Format.percent(server.cpu)))
-                    .font(Theme.mono).foregroundStyle(Theme.text2)
-            }
-        case .app(let id):
-            if let app = monitor.otherApps.first(where: { $0.id == id }) {
-                Text(L10n.format("%@ of RAM", share(app.memory, of: ram))).font(Theme.mono).foregroundStyle(Theme.text2)
-            }
-        case .rest:
-            Text(L10n.text("System and smaller apps")).font(Theme.body).foregroundStyle(Theme.text2)
-        case nil:
-            if mode == .pause {
-                if selectedServers.isEmpty {
-                    Text(L10n.text("Pick servers to pause")).font(Theme.body).foregroundStyle(Theme.text2)
-                } else {
-                    let selected = ServerResources(selectedServers)
-                    Text(L10n.format("%@ of RAM · CPU %@", share(selected.memory, of: ram), Format.percent(selected.cpu)))
-                        .font(Theme.mono).foregroundStyle(Theme.text2)
-                }
-            } else if isCleaning {
-                Text(selection.isEmpty ? L10n.text("Pick servers to stop") : L10n.format("freed by stopping %d", selectedServers.count))
-                    .font(Theme.body).foregroundStyle(Theme.text2)
-            } else {
-                CPUToggle(monitor: monitor)
-            }
-        }
-    }
-
-    private func share(_ bytes: UInt64, of total: UInt64) -> String {
-        Format.percent(Double(bytes) / Double(max(total, 1)) * 100)
+                return Format.bytesString(value) + suffix
+            } ?? "Hover to inspect")
+            .font(Theme.monoCaption).foregroundStyle(Theme.text3).lineLimit(1)
+        }.frame(height: 18)
     }
 
     private var rows: some View {
@@ -198,8 +172,6 @@ struct ServersView: View {
                 }
                 ForEach(section.servers) { server in
                     ServerRow(server: server, monitor: monitor,
-                              isFocused: focusedPort == server.port,
-                              isDimmed: focus != nil && focusedPort != server.port,
                               selecting: mode != nil ? RowSelection(isSelected: selection.contains(server.port),
                                                                     reason: isCleaning ? monitor.cleanUpReason(for: server) : nil) : nil,
                               onHover: { hovering in
@@ -215,15 +187,142 @@ struct ServersView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             DotGridView(glyph: .idle, size: 48)
-            Text(monitor.hasScanned ? L10n.text("Nothing listening") : L10n.text("Scanning…"))
+            Text(monitor.hasScanned ? L10n.text("Nothing running") : L10n.text("Scanning…"))
                 .font(Theme.body)
                 .foregroundStyle(Theme.text2)
-            Text(L10n.format("Dev servers on ports %d–%d show up here.", monitor.minPort, monitor.maxPort))
+            Text(mode == nil ? "Stopped services are in history." : "No eligible servers.")
                 .font(Theme.caption)
                 .foregroundStyle(Theme.text3)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
+    }
+
+    private var historyPage: some View {
+        VStack(spacing: 0) {
+            PageHeader(title: "Stopped services", back: { showingHistory = false })
+                .padding(Theme.inset)
+            SectionDivider()
+            if monitor.stoppedServiceCount == 0 {
+                VStack(spacing: 12) {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 28)).foregroundStyle(Theme.text3)
+                    Text("No stopped services").font(Theme.body).foregroundStyle(Theme.text2)
+                }.frame(maxWidth: .infinity).padding(.vertical, 32)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !monitor.stoppedContainers.isEmpty {
+                            historyHeading("Containers", caption: "Configured ports · not listening")
+                            ForEach(ServerSection.arrange(sort.sorted(monitor.stoppedContainers), sort: sort)) { section in
+                                if section.title != nil {
+                                    ServerSectionHeader(section: section, canStop: false, stop: {})
+                                }
+                                ForEach(section.servers) { server in
+                                    ServerRow(server: server, monitor: monitor, open: { openServer(server) })
+                                }
+                            }
+                        }
+                        if !monitor.recentHosts.isEmpty {
+                            historyHeading("Previous hosts", caption: "Seen this app session · start again from your terminal")
+                            ForEach(monitor.recentHosts) { host in
+                                HStack(spacing: 12) {
+                                    Text(":\(host.port)").font(Theme.monoMedium).foregroundStyle(Theme.text3).frame(width: 58, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(host.name).font(Theme.bodyMedium).foregroundStyle(Theme.text1)
+                                        Text("Stopped · \(host.context)").font(Theme.caption).foregroundStyle(Theme.text3)
+                                    }.lineLimit(1).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                }.padding(.horizontal, 6).frame(height: 52)
+                            }
+                        }
+                    }.padding(6)
+                }.frame(maxHeight: maxRowsHeight)
+            }
+            SectionDivider()
+            HStack {
+                Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.text3)
+                Text("Stopped items do not count as running.").font(Theme.caption).foregroundStyle(Theme.text3)
+                Spacer(minLength: 0)
+            }.padding(Theme.inset)
+        }
+    }
+
+    private var sessionsPage: some View {
+        VStack(spacing: 0) {
+            PageHeader(title: "Sessions", back: { showingSessions = false }).padding(Theme.inset)
+            SectionDivider()
+            if monitor.activeSessions.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 26)).foregroundStyle(Theme.text3)
+                    Text("No sessions detected").font(Theme.body).foregroundStyle(Theme.text2)
+                    Text("Enable Claude Code and Codex in Integrations.")
+                        .font(Theme.caption).foregroundStyle(Theme.text3)
+                }.frame(maxWidth: .infinity).padding(.vertical, 28)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(monitor.activeSessions) { session in
+                            HStack(spacing: 10) {
+                                AgentGlyph(kind: session.kind, size: 18)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(session.kind.rawValue).font(Theme.bodyMedium).foregroundStyle(Theme.text1)
+                                    Text([session.directory.map { ($0 as NSString).lastPathComponent }, session.evidence].compactMap { $0 }.joined(separator: " · "))
+                                        .font(Theme.caption).foregroundStyle(Theme.text2)
+                                    Text(session.sessionID.map { "Session \($0.prefix(8)) · PID \(session.pid)" } ?? "PID \(session.pid)")
+                                        .font(Theme.monoCaption).foregroundStyle(Theme.text3)
+                                }.lineLimit(1).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                            }.padding(.horizontal, 10).padding(.vertical, 10)
+                        }
+                    }.padding(6)
+                }.frame(maxHeight: maxRowsHeight)
+            }
+            SectionDivider()
+            Text("Read-only agent activity · separate from the server count")
+                .font(Theme.caption).foregroundStyle(Theme.text3).padding(Theme.inset)
+        }
+    }
+
+    private var sessionsButton: some View {
+        Button { showingSessions = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 14))
+                if monitor.runningServers.isEmpty {
+                    Text("Sessions").font(Theme.bodyMedium)
+                }
+            }.foregroundStyle(Theme.text2).frame(minWidth: 26, minHeight: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show sessions")
+        .help("Claude Code and Codex activity")
+    }
+
+    private func historyHeading(_ title: String, caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(Theme.bodyMedium).foregroundStyle(Theme.text2)
+            Text(caption).font(Theme.caption).foregroundStyle(Theme.text3).lineLimit(2)
+        }.padding(.horizontal, 6).padding(.vertical, 10)
+    }
+
+    private var historyButton: some View {
+        Button {
+            hoveredRow = nil
+            heldOrder = nil
+            showingHistory = true
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .medium))
+                if monitor.runningServers.isEmpty {
+                    Text("Stopped services").font(Theme.bodyMedium)
+                    if monitor.stoppedServiceCount > 0 {
+                        Text(String(monitor.stoppedServiceCount)).font(Theme.monoCaption).foregroundStyle(Theme.text3)
+                    }
+                }
+            }.foregroundStyle(Theme.text2).frame(minWidth: 26, minHeight: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show stopped services")
+        .help("Show stopped containers and previously seen hosts")
     }
 
     // MARK: - Footer
@@ -255,32 +354,38 @@ struct ServersView: View {
             .transition(.opacity)
         } else {
             HStack(spacing: 8) {
-                Button { setMode(.cleanUp) } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "paintbrush")
-                            .font(.system(size: 11, weight: .medium))
-                        Text(L10n.text("Clean up"))
-                        let count = monitor.suggestedCleanUpCount
-                        if count > 0 {
-                            Text(String(count)).font(Theme.monoCaption).foregroundStyle(Theme.text2)
+                if !monitor.runningServers.isEmpty {
+                    Button { setMode(.cleanUp) } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "paintbrush")
+                                .font(.system(size: 11, weight: .medium))
+                            Text(L10n.text("Clean up"))
+                            let count = monitor.suggestedCleanUpCount
+                            if count > 0 {
+                                Text(String(count)).font(Theme.monoCaption).foregroundStyle(Theme.text2)
+                            }
                         }
                     }
-                }
-                .buttonStyle(PillButtonStyle())
-                .disabled(monitor.servers.isEmpty)
+                    .buttonStyle(PillButtonStyle())
+                    .disabled(monitor.runningServers.isEmpty)
 
-                Button { setMode(.pause) } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "pause.fill")
-                            .font(.system(size: 11, weight: .medium))
-                        Text(L10n.text("Pause multiple"))
+                    Button { setMode(.pause) } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "pause.fill")
+                                .font(.system(size: 11, weight: .medium))
+                            Text(L10n.text("Pause multiple"))
+                        }
                     }
+                    .buttonStyle(PillButtonStyle())
+                    .disabled(pausableServers.isEmpty)
+                    .opacity(pausableServers.isEmpty ? 0.5 : 1)
                 }
-                .buttonStyle(PillButtonStyle())
-                .disabled(pausableServers.isEmpty)
-                .opacity(pausableServers.isEmpty ? 0.5 : 1)
 
-                Spacer()
+                sessionsButton
+
+                Spacer(minLength: 0)
+
+                historyButton
 
                 Button(action: openSettings) {
                     Image(systemName: "gearshape")
@@ -509,6 +614,7 @@ struct ServerRow: View {
                             Usage.record(.openBrowser)
                             NSWorkspace.shared.open(server.url)
                         }
+                        .disabled(server.container?.isRunning == false)
                         IconButton(systemName: server.isPaused || server.container?.isRunning == false ? "play.fill" : "pause.fill", tint: Theme.text1.opacity(0.8), background: .clear, size: 22, help: L10n.text(server.container?.isRunning == false ? "Start container" : server.isPaused ? "Resume" : "Pause")) {
                             if !server.isPaused { Usage.record(.pause) }
                             monitor.togglePause(server)
@@ -517,6 +623,7 @@ struct ServerRow: View {
                             Usage.record(.stop)
                             monitor.stop(server)
                         }
+                        .disabled(server.container?.isRunning == false)
                     }
                 } else {
                     Sparkline(values: server.history.map { Double($0.memory) },
@@ -647,98 +754,61 @@ extension CleanUpReason {
 
 // MARK: - Memory bar
 
-enum BarFocus: Equatable {
-    case server(Int)
-    case app(String)
-    case rest
-}
-
-/// The Mac's whole memory: each dev server as a raised segment, then the
-/// biggest other apps and "everything else" as a thin baseline, with free
-/// memory as the empty track. Every segment is hoverable.
-struct MemoryShareBar: View {
-    let servers: [Server]
-    @ObservedObject var monitor: ServerMonitor
-    @Binding var focus: BarFocus?
-    /// A server whose row is hovered in the list.
+/// Native servers use port colors; host apps occupy the baseline. Docker's VM
+/// stays inside its runtime app. Container cgroup usage never enters this bar.
+struct HostMemoryBar: View {
+    let monitor: ServerMonitor
+    let breakdown: HostMemoryBreakdown
+    @Binding var focus: String?
     var highlightedPort: Int?
-    /// In Clean up mode, selected servers stay bright and the rest dim.
-    var selection: Set<Int>?
-    let activate: (Server) -> Void
-
-    private let spacing: CGFloat = 2
 
     var body: some View {
         GeometryReader { geometry in
-            let breakdown = MemoryBreakdown(monitor: monitor)
-            let apps = breakdown.topApps
-            let shares = ServerResources(servers).memoryByPort
-            let segmentCount = servers.count + apps.count + (breakdown.everythingElse > 0 ? 1 : 0)
-            let filled = breakdown.devServers + apps.reduce(0) { $0 + $1.memory } + breakdown.everythingElse
-            let capacity = max(breakdown.total ?? filled, filled, 1)
-            let unit = max(geometry.size.width - CGFloat(max(segmentCount - 1, 0)) * spacing, 0) / CGFloat(capacity)
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Theme.memoryTrack)
-                    .frame(height: 4)
-                    .help(L10n.format("Free · %@", Format.bytesString(breakdown.free)))
-                HStack(spacing: spacing) {
-                    ForEach(servers) { server in
-                        serverSegment(server, width: max(unit * CGFloat(shares[server.port] ?? 0), 2), height: geometry.size.height)
-                    }
-                    ForEach(apps) { app in
-                        baselineSegment(focus: .app(app.id), width: unit * CGFloat(app.memory), height: geometry.size.height,
-                                        help: "\(app.name) · \(Format.bytesString(app.memory))")
-                    }
-                    if breakdown.everythingElse > 0 {
-                        baselineSegment(focus: .rest, width: unit * CGFloat(breakdown.everythingElse), height: geometry.size.height,
-                                        help: L10n.format("Everything else · %@", Format.bytesString(breakdown.everythingElse)))
-                    }
+            let gap: CGFloat = 2
+            let width = max(0, geometry.size.width - gap * CGFloat(max(0, breakdown.segments.count - 1)))
+            HStack(spacing: gap) {
+                ForEach(breakdown.segments) { segment in
+                    let highlighted = focus == segment.id || (focus == nil && nativePort(segment) == highlightedPort && highlightedPort != nil)
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(color(segment, highlighted: highlighted))
+                        .frame(height: highlighted ? 10 : nativePort(segment) != nil ? 8 : 4)
+                        .frame(width: width * segment.chartBytes / Double(max(breakdown.total, 1)), height: geometry.size.height)
+                        .contentShape(Rectangle())
+                        .onHover { hovering in
+                            if hovering { focus = segment.id } else if focus == segment.id { focus = nil }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(tooltip(segment))
+                        .help(tooltip(segment))
                 }
             }
-            .frame(maxHeight: .infinity)
-            .animation(.easeOut(duration: 0.12), value: focus)
-            .animation(.easeOut(duration: 0.12), value: highlightedPort)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Mac memory usage; host breakdown estimates")
+    }
+
+    private func nativePort(_ segment: HostMemoryBreakdown.Segment) -> Int? {
+        if case .native(let port) = segment.kind { return port }
+        return nil
+    }
+
+    private func color(_ segment: HostMemoryBreakdown.Segment, highlighted: Bool) -> Color {
+        switch segment.kind {
+        case .native(let port): return Theme.portColor(at: monitor.colorIndex(for: port)).opacity(focus != nil && !highlighted ? 0.35 : 1)
+        case .app: return Theme.text1.opacity(highlighted ? 0.7 : 0.2)
+        case .other: return Theme.text1.opacity(highlighted ? 0.5 : 0.12)
+        case .available: return Theme.memoryTrack
         }
     }
 
-    private func serverSegment(_ server: Server, width: CGFloat, height: CGFloat) -> some View {
-        let isFocused = focus == .server(server.port) || (focus == nil && highlightedPort == server.port)
-        let isSelected = selection?.contains(server.port) ?? false
-        let someoneFocused = focus != nil || highlightedPort != nil
-        let isDimmed = (someoneFocused && !isFocused) || (selection != nil && !isSelected && !isFocused)
-        return RoundedRectangle(cornerRadius: 1.5)
-            .fill(Theme.portColor(at: monitor.colorIndex(for: server.port)))
-            .frame(height: isFocused ? 10 : 8)
-            .opacity(isDimmed ? 0.35 : 1)
-            // A tall, invisible hit area so thin segments are easy to hover.
-            .frame(width: width, height: height)
-            .contentShape(Rectangle())
-            .onHover { hovering in setFocus(.server(server.port), hovering) }
-            .onTapGesture {
-                if selection == nil { focus = nil }
-                activate(server)
-            }
-            .help("\(server.project.name) :\(String(server.port)) · \(Format.bytesString(server.memory))")
+    private func tooltip(_ segment: HostMemoryBreakdown.Segment) -> String {
+        let amount = Format.bytesString(segment.measuredBytes ?? segment.chartByteCount)
+        switch segment.kind {
+        case .native, .app: return "\(segment.name) · \(amount) host process footprint. Segment width is estimated; shared/compressed memory can overlap."
+        case .other: return "System & other · \(amount) estimated remainder, including smaller apps and unattributed memory."
+        case .available: return "Available · \(amount) of \(monitor.systemMemory.map { Format.bytesString($0.total) } ?? "unknown") Mac RAM."
+        }
     }
-
-    /// Other apps sit on the thin baseline; hovering one lifts and brightens it.
-    private func baselineSegment(focus target: BarFocus, width: CGFloat, height: CGFloat, help: String) -> some View {
-        let isFocused = focus == target
-        return RoundedRectangle(cornerRadius: 1)
-            .fill(Theme.text1.opacity(isFocused ? 0.7 : 0.12))
-            .frame(height: isFocused ? 8 : 4)
-            .opacity((focus != nil || highlightedPort != nil) && !isFocused ? 0.6 : 1)
-            .frame(width: max(width, 1), height: height)
-            .contentShape(Rectangle())
-            .onHover { hovering in setFocus(target, hovering) }
-            .help(help)
-    }
-
-    private func setFocus(_ target: BarFocus, _ hovering: Bool) {
-        if hovering { focus = target } else if focus == target { focus = nil }
-    }
-
 }
 
 struct MemoryBreakdown {
@@ -753,51 +823,23 @@ struct MemoryBreakdown {
 
     @MainActor
     init(monitor: ServerMonitor) {
-        devServers = monitor.totalMemory
-        let used = monitor.systemMemory?.used ?? devServers
+        self.init(servers: monitor.runningServers, system: monitor.systemMemory, apps: monitor.otherApps)
+    }
+
+    init(servers: [Server], system: SystemMemory?, apps: [AppMemory]) {
+        devServers = min(ServerResources(servers.filter { $0.container == nil }).memory, system?.used ?? .max)
+        let used = system?.used ?? devServers
         otherApps = used > devServers ? used - devServers : 0
-        free = monitor.systemMemory?.free ?? 0
-        total = monitor.systemMemory?.total
+        free = system?.free ?? 0
+        total = system?.total
         let minimum = UInt64(Double(total ?? 0) * 0.02)
         var budget = otherApps
         var picked: [AppMemory] = []
-        for app in monitor.otherApps.prefix(8) where app.memory >= minimum && app.memory <= budget {
+        for app in apps.prefix(8) where app.memory >= minimum && app.memory <= budget {
             picked.append(app)
             budget -= app.memory
         }
         topApps = picked
         everythingElse = budget
-    }
-}
-
-/// Servers · Other apps · Free of the Mac's total.
-struct MemoryLegend: View {
-    @ObservedObject var monitor: ServerMonitor
-
-    var body: some View {
-        let breakdown = MemoryBreakdown(monitor: monitor)
-        HStack(spacing: 10) {
-            item(swatch: Theme.text1.opacity(0.95), label: L10n.text("Servers"), value: amount(breakdown.devServers))
-            item(swatch: Theme.text1.opacity(0.12), label: L10n.text("Other apps"), value: amount(breakdown.otherApps))
-            if let total = breakdown.total {
-                item(swatch: Theme.memoryTrack, label: L10n.text("Free"), value: L10n.format("%@ of %@", Format.total(breakdown.free).number, amount(total)))
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func amount(_ bytes: UInt64) -> String {
-        let value = Format.total(bytes)
-        return "\(value.number) \(value.unit)"
-    }
-
-    private func item(swatch: Color, label: String, value: String) -> some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 1.5).fill(swatch).frame(width: 8, height: label == L10n.text("Servers") ? 8 : 4)
-            Text(label).font(Theme.caption).foregroundStyle(Theme.text2)
-            Text(value).font(Theme.monoCaption).foregroundStyle(Theme.text3)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
     }
 }

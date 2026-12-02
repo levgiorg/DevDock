@@ -68,7 +68,7 @@ export function Screen({ active, stars, onNavigate }: Props) {
             className={styles.wallpaper}
             style={{
               '--wallpaper-step': index,
-              backgroundImage: `url(/wallpapers/${'wallpaper' in section ? section.wallpaper : section.scene}.jpg)`,
+              backgroundImage: Math.abs(index - active) <= 1 ? `url(/wallpapers/${'wallpaper' in section ? section.wallpaper : section.scene}.jpg)` : undefined,
             } as CSSProperties}
           />
         ))}

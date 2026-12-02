@@ -2,7 +2,7 @@
 title: Dev servers eating your Mac’s RAM: finding leaks in Next.js, Vite and Node
 description: Why local dev servers grow to gigabytes of memory, how to measure a whole server’s process tree on macOS, how to tell a leak from normal growth, and what to do about it.
 published: 2026-09-25
-updated: 2026-09-29
+updated: 2026-11-14
 order: 7
 keywords: next dev memory leak, next.js dev server high memory usage, turbopack memory usage, too many node processes mac, kill all node processes mac, your system has run out of application memory, node memory leak mac
 ---
@@ -63,6 +63,6 @@ A shared runtime such as Node may also run build tools, agents and other project
 
 [DevDock](/) is a free menu bar app that tracks the memory and CPU of every dev server on your Mac, summed across its own process tree, with ten minutes of history per server. When a server passes 2 GB, or grows more than 500 MB in ten minutes, its memory reading and the menu bar icon turn amber and you get one notification with **Details**, **Stop** and **Snooze**. The thresholds are adjustable in Settings. Sibling servers under a shared monorepo runner are measured separately. If one process listens on several ports, its usage appears in each corresponding row but is counted only once in the total. The readings use macOS physical footprint, so they can differ from the RSS figures printed by `ps`.
 
-The popover also shows a whole-Mac memory bar split into dev servers, other apps and free memory, so you can see at a glance how much of your RAM your servers are using.
+The popover shows Mac memory used / total, with a segmented host breakdown. Hover a colored native-server or app segment to see its measured host process footprint; the Mac total stays visible. Segment widths are estimates, normalized when footprints overlap because of shared/compressed memory. Server workload RAM is a separate figure. Container RAM is measured inside its VM and overlaps Docker’s host footprint, so DevDock does not add those figures together. Growth alone does not prove a leak; use profiling to confirm the cause.
 
-[Download DevDock](/DevDock.dmg) for Apple Silicon Macs on macOS 14 or later.
+[Download DevDock](/download) for Apple Silicon Macs on macOS 14 or later.

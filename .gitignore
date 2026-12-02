@@ -32,3 +32,4 @@ __pycache__/
 # Release staging
 dist/
 linux/devdock
+linux/devdock-tray

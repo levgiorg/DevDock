@@ -14,6 +14,8 @@ final class ServerMonitor: ObservableObject {
     /// Keep port identities stable across reordering, filtering, and restarts.
     private var portColorIndices: [Int: Int] = [:]
     @Published var actionError: String?
+    @Published private(set) var stoppedHosts: [StoppedHost] = []
+    @Published private(set) var activeSessions: [ActiveAgentSession] = []
     @Published private(set) var hasScanned = false
     @Published private(set) var systemMemory: SystemMemory?
     /// Whole-Mac CPU, as a share of all cores.
@@ -62,6 +64,7 @@ final class ServerMonitor: ObservableObject {
     private let engine = ScanEngine()
     private let appUsage = AppUsageScanner()
     private let cpuSampler = SystemCPUSampler()
+    private let sessionScanner = ActiveSessionScanner()
     private let queue = DispatchQueue(label: "com.devdock.scan", qos: .utility)
     private var timer: Timer?
     private var timerInterval: TimeInterval = 0
@@ -70,7 +73,7 @@ final class ServerMonitor: ObservableObject {
     /// Servers we've already acted on in Clean up (notified or auto-stopped).
     private var handledCleanUps = Set<String>()
 
-    init(initialServers: [Server] = []) {
+    init(initialServers: [Server] = [], initialSessions: [ActiveAgentSession] = [], initialMemory: SystemMemory? = nil, initialApps: [AppMemory] = []) {
         let defaults = UserDefaults.standard
         if let saved = defaults.array(forKey: "allowlist") as? [String] { allowlist = Set(saved) }
         let min = defaults.integer(forKey: "minPort")
@@ -78,6 +81,9 @@ final class ServerMonitor: ObservableObject {
         if (1...65535).contains(min) { minPort = min }
         if (minPort...65535).contains(max) { maxPort = max }
         servers = initialServers
+        activeSessions = initialSessions
+        systemMemory = initialMemory
+        otherApps = initialApps
         hasScanned = !initialServers.isEmpty
         for port in initialServers.map(\.port).sorted() where portColorIndices[port] == nil {
             portColorIndices[port] = portColorIndices.count
@@ -143,16 +149,20 @@ final class ServerMonitor: ObservableObject {
         guard !isScanning else { return }
         isScanning = true
         let config = scanConfig
-        queue.async { [engine, appUsage, cpuSampler] in
-            let result = engine.scan(config)
+        queue.async { [engine, appUsage, cpuSampler, sessionScanner] in
+            let sockets = SocketScanner.scan()
+            let processes = ProcessInspector.allProcesses()
+            let result = engine.scan(config, sockets: sockets, processes: processes, now: Date())
             let system = ProcessInspector.systemMemory()
             let cpu = cpuSampler.sample()
-            let apps = AppUsageScanner.excludingContainers(appUsage.scan(excluding: Set(result.flatMap { $0.processStarts.keys })), servers: result)
+            let sessions = sessionScanner.scan(claude: config.linkClaude, codex: config.linkCodex, processes: processes)
+            let apps = appUsage.scan(processes: processes, excluding: Set(result.flatMap { $0.processStarts.keys }))
             Task { @MainActor in
-                self.servers = result
+                self.updateServers(result)
                 self.systemMemory = system
                 if let cpu { self.systemCPU = cpu }
                 self.otherApps = apps
+                self.activeSessions = sessions
                 self.hasScanned = true
                 self.isScanning = false
                 if self.handlesAlerts {
@@ -172,12 +182,16 @@ final class ServerMonitor: ObservableObject {
     /// runtimes that never answered.
     func scanForOneLook(timeout: TimeInterval = 3) -> [String] {
         engine.containerMonitor.setSampleInterval(1)
-        scanNow()
+        let config = scanConfig
+        func sampleListeners() {
+            updateServers(queue.sync { engine.scan(config) })
+        }
+        sampleListeners()
         let watched = queue.sync { engine.containerMonitor.watchedRuntimes }
         guard !watched.isEmpty else {
             // CPU is measured between two scans.
             usleep(500_000)
-            scanNow()
+            sampleListeners()
             return []
         }
         let deadline = Date().addingTimeInterval(timeout)
@@ -186,27 +200,48 @@ final class ServerMonitor: ObservableObject {
             usleep(100_000)
             states = engine.containerMonitor.snapshot(watched)
         }
-        scanNow()
+        sampleListeners()
         return states.filter { $0.value.listedAt == nil || $0.value.listFailing }.keys.map(\.name).sorted()
     }
 
     func scanNow() {
         let config = scanConfig
-        servers = queue.sync { engine.scan(config) }
+        let (servers, processes) = queue.sync {
+            let sockets = SocketScanner.scan()
+            let processes = ProcessInspector.allProcesses()
+            return (engine.scan(config, sockets: sockets, processes: processes, now: Date()), processes)
+        }
+        updateServers(servers)
         systemMemory = ProcessInspector.systemMemory()
         if let cpu = queue.sync(execute: { cpuSampler.sample() }) { systemCPU = cpu }
         let excluded = Set(servers.flatMap { $0.processStarts.keys })
-        otherApps = AppUsageScanner.excludingContainers(queue.sync { appUsage.scan(excluding: excluded) }, servers: servers)
+        otherApps = queue.sync { appUsage.scan(processes: processes, excluding: excluded) }
+        activeSessions = queue.sync { sessionScanner.scan(claude: config.linkClaude, codex: config.linkCodex, processes: processes) }
         hasScanned = true
     }
 
     // MARK: - Derived
 
-    var totalMemory: UInt64 { ServerResources(servers).memory }
-    var totalCPU: Double { ServerResources(servers).cpu }
+    /// Paused listeners still own their ports. Exited containers only have
+    /// configured mappings and belong in history, never in the active count.
+    var runningServers: [Server] { servers.filter { $0.container?.isRunning != false } }
+    var stoppedContainers: [Server] { servers.filter { $0.container?.isRunning == false } }
+    var recentHosts: [StoppedHost] {
+        let activePorts = Set(runningServers.map(\.port))
+        return stoppedHosts.filter { !activePorts.contains($0.port) }
+    }
+    var stoppedServiceCount: Int { stoppedContainers.count + recentHosts.count }
+
+    func updateServers(_ result: [Server], at date: Date = Date()) {
+        stoppedHosts = StoppedHost.record(previous: servers, current: result, history: stoppedHosts, at: date)
+        servers = result
+    }
+
+    var totalMemory: UInt64 { ServerResources(runningServers).memory }
+    var totalCPU: Double { ServerResources(runningServers).cpu }
     /// Servers' CPU as a share of the whole Mac, comparable with `systemCPU`.
     var serversShareOfCPU: Double { totalCPU / Double(max(ProcessInfo.processInfo.activeProcessorCount, 1)) }
-    var needsAttention: Bool { servers.contains { $0.status(alertThreshold: alertThreshold) == .attention } }
+    var needsAttention: Bool { runningServers.contains { $0.status(alertThreshold: alertThreshold) == .attention } }
 
     func server(port: Int) -> Server? { servers.first { $0.port == port } }
 
@@ -222,7 +257,7 @@ final class ServerMonitor: ObservableObject {
 
     nonisolated static func cleanUpReason(for server: Server, mode: Preferences.CleanUpMode, idleThreshold: TimeInterval,
                               longRunningThreshold: TimeInterval, deletedWorktree: Bool) -> CleanUpReason? {
-        guard !server.isProtected, !server.isPaused, mode != .off else { return nil }
+        guard !server.isProtected, !server.isPaused, server.container?.isRunning != false, mode != .off else { return nil }
         // A container's traffic can stay inside its compose network, where the
         // Mac never sees it, so idle and uptime don't say it's unused. Only a
         // leak is listed, and leaks are never preselected or stopped automatically.

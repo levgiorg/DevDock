@@ -207,9 +207,23 @@ function reply(input: string, ports: string[], language: AppLanguageCode): { lin
     return { lines: [{ text: `App language: ${selected} (${appLanguageLabel(selected)})` }], language: selected }
   }
   if (command === 'wtp') return { lines: [], action: 'wtp' }
-  if (/^wtp (list|ls)$/.test(command)) return { lines: table(ports) }
-  if (/^wtp (list|ls) --json$/.test(command)) {
-    const servers = SERVERS.filter((s) => ports.includes(s.port)).map((s) => ({
+  if (name === 'wtp' && ['list', 'ls', '--json'].includes(args[0])) {
+    const options = args[0] === '--json' ? args : args.slice(1)
+    let port: string | undefined
+    let json = false
+    for (let i = 0; i < options.length; i++) {
+      if (options[i] === '--json') { json = true; continue }
+      if (options[i] === '--port' && port === undefined && /^\d+$/.test(options[i + 1] ?? '')) {
+        const number = Number(options[++i])
+        if (number >= 1 && number <= 65535) { port = String(number); continue }
+      }
+      return { lines: [{ text: 'Usage: wtp list [--json] [--port 1…65535]' }] }
+    }
+    const matched = ports.filter((value) => !port || value === port)
+    if (!json) {
+      return { lines: port && !matched.length ? [{ text: `No matching service on port ${port}.` }] : table(matched) }
+    }
+    const servers = SERVERS.filter((s) => matched.includes(s.port)).map((s) => ({
       port: Number(s.port),
       name: s.name,
       branch: s.container?.branch ?? s.branch,
@@ -227,7 +241,7 @@ function reply(input: string, ports: string[], language: AppLanguageCode): { lin
     }))
     return { lines: JSON.stringify(servers, null, 2).split('\n').map((text) => ({ text })) }
   }
-  if (/^wtp (-v|--version|version)$/.test(command)) return { lines: [{ text: 'wtp 2.7' }] }
+  if (/^wtp (-v|--version|version)$/.test(command)) return { lines: [{ text: `wtp ${process.env.APP_VERSION || 'dev'}` }] }
   if (/^wtp (-h|--help|help)$/.test(command)) {
     return {
       lines: [
@@ -237,6 +251,7 @@ function reply(input: string, ports: string[], language: AppLanguageCode): { lin
         '  wtp               Browse, open and stop servers',
         '  wtp list          Print servers and exit',
         '  wtp list --json   Print servers as JSON',
+        '  wtp list --port N Show only the service on port N (works with --json)',
         '  wtp language      Show the macOS app language',
         '  wtp language en   Set the app language',
         '  Code: en (English only)',

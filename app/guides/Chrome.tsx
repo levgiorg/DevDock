@@ -12,7 +12,7 @@ import { DOWNLOAD_URL, GITHUB_URL } from '../components/sections'
 
 export function DownloadButton({ location }: { location: string }) {
   return (
-    <a className={styles.download} href={DOWNLOAD_URL} download>
+    <a className={styles.download} href={DOWNLOAD_URL}>
       <AppleIcon />
       <span>
         Download<span className={styles.forMac}> for macOS</span>
@@ -33,20 +33,33 @@ function TryIt() {
   // Mounted on first open, then kept so the demo remembers what you stopped.
   const [mounted, setMounted] = useState(false)
   const [zoom, setZoom] = useState(1)
+  const trigger = useRef<HTMLButtonElement>(null)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
-    const fit = () => setZoom(Math.min(1, (window.innerWidth - 32) / 400))
+    const app = ref.current?.querySelector<HTMLElement>('[data-demo-app]')
+    const fit = () => {
+      const availableHeight = Math.max(window.innerHeight - 130, 180)
+      setZoom(Math.min(1, (window.innerWidth - 32) / 400, availableHeight / Math.max(app?.scrollHeight ?? 1, 1)))
+    }
+    const observer = new ResizeObserver(fit)
+    if (app) observer.observe(app)
     const onPointer = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) setOpen(false)
     }
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }
     fit()
     window.addEventListener('resize', fit)
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
     return () => {
+      observer.disconnect()
       window.removeEventListener('resize', fit)
       document.removeEventListener('pointerdown', onPointer)
       document.removeEventListener('keydown', onKey)
@@ -60,15 +73,15 @@ function TryIt() {
 
   return (
     <div ref={ref} className={styles.tryIt}>
-      <button type="button" className={styles.tryButton} onClick={toggle} aria-expanded={open} aria-controls="demo-popover">
+      <button ref={trigger} type="button" className={styles.tryButton} onClick={toggle} aria-expanded={open} aria-controls="demo-popover">
         Try DevDock
       </button>
-      <div id="demo-popover" className={styles.demoPanel} data-open={open} role="dialog" aria-label="DevDock demo">
+      <div id="demo-popover" className={styles.demoPanel} data-open={open} inert={!open} role="dialog" aria-label="DevDock demo">
         <p className={styles.demoLabel}>
           <span className={styles.demoBadge}>Demo</span>
           Sample servers, not your Mac. Nothing here touches real processes.
         </p>
-        <div className={styles.demoApp} style={{ zoom }}>
+        <div data-demo-app className={styles.demoApp} style={{ zoom }}>
           {mounted && <DemoPopover />}
         </div>
       </div>
@@ -111,7 +124,7 @@ export function Footer() {
         <nav className={styles.footerLinks} aria-label="Footer">
           <a href="/">Home</a>
           <a href="/guides">Guides</a>
-          <a href={DOWNLOAD_URL} download>
+          <a href={DOWNLOAD_URL}>
             Download
           </a>
           <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">

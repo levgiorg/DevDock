@@ -73,4 +73,4 @@ Five worktrees means five copies of your framework’s dev server, each with its
 
 For agents, `wtp list --json` returns every server with its `folder`, `branch`, `url` and `session`, so an agent can find the server for its own worktree instead of starting another.
 
-[Download DevDock](/DevDock.dmg) for Apple Silicon Macs on macOS 14 or later.
+[Download DevDock](/download) for Apple Silicon Macs on macOS 14 or later.

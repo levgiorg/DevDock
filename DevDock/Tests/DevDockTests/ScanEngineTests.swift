@@ -543,32 +543,6 @@ struct ScanEngineTests {
         #expect(held.map(\.title) == [nil, "OrbStack", "shop", "crm"], "Without a sort, groups keep the order given")
     }
 
-    @Test func runtimesWithoutOrbStacksAppStillSubtractTheirContainers() {
-        let f = Fixture()
-        let rancher = ContainerRuntime.owning(executablePath: "/usr/bin/ssh", arguments: ["ssh", "-S", "/Users/me/Library/Application Support/rancher-desktop/lima/0/ssh.sock"], home: "/Users/me")!
-        let colima = ContainerRuntime.owning(executablePath: "/usr/bin/ssh", arguments: ["ssh: /Users/me/.colima/_lima/colima/ssh.sock [mux]"], home: "/Users/me")!
-        #expect(rancher.appBundle == "Rancher Desktop.app")
-        func row(_ runtime: ContainerRuntime, id: String, memory: UInt64, port: Int) -> Server {
-            f.orbStackHelper(500)
-            f.listen(500, port: port)
-            f.runtimes = [:]
-            f.container(id, image: "api", ports: [port], memory: memory)
-            var server = f.scan().first { $0.port == port }!
-            server.container = ContainerInfo(id: id, name: id, image: "api", runtime: runtime, publishedPorts: [port])
-            return server
-        }
-        let rows = [row(rancher, id: "a", memory: 300, port: 8000), row(colima, id: "b", memory: 200, port: 8001)]
-        let apps = [AppMemory(id: "/Applications/Rancher Desktop.app", name: "Rancher Desktop", bundlePath: "/Applications/Rancher Desktop.app", agent: nil, memory: 1000),
-                    AppMemory(id: "qemu-system-aarch", name: "qemu-system-aarch", bundlePath: nil, agent: nil, memory: 900),
-                    AppMemory(id: "limactl", name: "limactl", bundlePath: nil, agent: nil, memory: 50),
-                    AppMemory(id: "node", name: "node", bundlePath: nil, agent: nil, memory: 40)]
-        let adjusted = Dictionary(uniqueKeysWithValues: AppUsageScanner.excludingContainers(apps, servers: rows).map { ($0.id, $0.memory) })
-        #expect(adjusted["/Applications/Rancher Desktop.app"] == 700)
-        #expect(adjusted["qemu-system-aarch"] == 700, "Only the largest process that could be the VM")
-        #expect(adjusted["limactl"] == 50)
-        #expect(adjusted["node"] == 40)
-    }
-
     @Test func containerRowsNeverCarryPidsToSignal() {
         // Stop signals `processStarts`. For a container that would be the
         // runtime's helper, so every container row must leave it empty.
@@ -668,20 +642,6 @@ struct ScanEngineTests {
         f.config.allowlist.insert("OrbStack Helper")
         #expect(f.scan().isEmpty)
         #expect(f.containerQueries.isEmpty)
-    }
-
-    @Test func runtimeAppMemoryExcludesItsContainers() {
-        let f = Fixture()
-        f.orbStackHelper(500)
-        f.listen(500, port: 5432)
-        f.listen(500, port: 5433)
-        f.container("db", image: "postgres", ports: [5432, 5433], memory: 300)
-        let rows = f.scan()
-        let apps = [AppMemory(id: "/Applications/OrbStack.app", name: "OrbStack", bundlePath: "/Applications/OrbStack.app", agent: nil, memory: 1000),
-                    AppMemory(id: "/Applications/Safari.app", name: "Safari", bundlePath: "/Applications/Safari.app", agent: nil, memory: 800)]
-        let adjusted = AppUsageScanner.excludingContainers(apps, servers: rows)
-        #expect(adjusted.map(\.name) == ["Safari", "OrbStack"])
-        #expect(adjusted.map(\.memory) == [800, 700])
     }
 
     @Test func versionedPythonNamesRespectUserAllowlist() {
