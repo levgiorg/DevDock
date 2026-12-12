@@ -404,6 +404,45 @@ func isAgentComm(comm string) bool {
 	return comm == "claude" || comm == "codex"
 }
 
+// IsAgentTool reports whether only runtimes sit between listenerPID and an
+// agent, with no shell. Agents start tool (MCP) servers as direct children and
+// run dev servers through a shell.
+func IsAgentTool(proc string, listenerPID int, procs map[int]ProcInfo) bool {
+	current, ok := procs[listenerPID]
+	visited := map[int]bool{listenerPID: true}
+	for ok && current.PPID > 1 && !visited[current.PPID] {
+		parent, found := procs[current.PPID]
+		if !found {
+			return false
+		}
+		visited[parent.PID] = true
+		if isAgentComm(parent.Comm) {
+			return true
+		}
+		// The native Claude Code binary is named after its version.
+		if exe, err := os.Readlink(filepath.Join(proc, strconv.Itoa(parent.PID), "exe")); err == nil && strings.Contains(exe, "/claude/versions/") {
+			return true
+		}
+		if !isRunnerComm(parent.Comm) {
+			return false
+		}
+		current = parent
+	}
+	return false
+}
+
+// isRunnerComm also accepts versioned Python names such as python3.12.
+func isRunnerComm(comm string) bool {
+	if runnerNames[comm] {
+		return true
+	}
+	version, found := strings.CutPrefix(comm, "python3.")
+	if !found || version == "" {
+		return false
+	}
+	return strings.Trim(version, "0123456789.") == ""
+}
+
 // Descendants returns rootPID and its subtree in depth-first order.
 func Descendants(rootPID int, procs map[int]ProcInfo) []struct {
 	Info  ProcInfo
@@ -549,6 +588,9 @@ func (h *HistoryTracker) Enrich(proc string, uid uint32, home string, listeners 
 
 	for _, l := range listeners {
 		if l.Port < opts.MinPort || l.Port > opts.MaxPort {
+			continue
+		}
+		if IsAgentTool(proc, l.PID, procs) {
 			continue
 		}
 		detail, hasDetail := ReadProcInfo(proc, l.PID, uid, true)

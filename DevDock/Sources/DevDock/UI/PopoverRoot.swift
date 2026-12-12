@@ -67,51 +67,51 @@ struct PopoverRoot: View {
 }
 
 /// MenuBarExtra only resizes its window to fit the page in apps built with the
-/// macOS 26 SDK. Otherwise the window keeps its first height and clips taller
-/// pages, such as a server's details. Resize it here in that case, keeping the
-/// top edge under the menu bar.
+/// macOS 26 SDK, and even then it can keep a taller page's height, leaving the
+/// page floating in an oversized glass window. A moment after each page change,
+/// resize, or reopen, set the window to the page's height, keeping its top edge
+/// under the menu bar. When SwiftUI has already sized it, nothing changes.
 private struct PopoverWindowFitter: NSViewRepresentable {
     let height: CGFloat
 
-    final class Coordinator {
-        var height: CGFloat = 0
-        /// Learned from the first page change: whether SwiftUI starts resizing the window itself.
-        var swiftUIResizes: Bool?
-    }
+    final class FitterView: NSView {
+        var height: CGFloat = 0 {
+            didSet { if height != oldValue { scheduleFit() } }
+        }
+        private var observers: [NSObjectProtocol] = []
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeNSView(context: Context) -> NSView { NSView() }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        let coordinator = context.coordinator
-        coordinator.height = height
-        DispatchQueue.main.async { [weak view] in
-            guard let window = view?.window, Self.needsFit(window, coordinator) else { return }
-            switch coordinator.swiftUIResizes {
-            case true?:
-                return
-            case false?:
-                Self.fit(window, coordinator)
-            case nil:
-                let start = window.frame
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    guard coordinator.swiftUIResizes == nil else { return }
-                    coordinator.swiftUIResizes = window.frame != start
-                    if coordinator.swiftUIResizes == false { Self.fit(window, coordinator) }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            observers = [NSWindow.didBecomeKeyNotification, NSWindow.didResizeNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.scheduleFit() }
                 }
+            }
+            scheduleFit()
+        }
+
+        private func scheduleFit() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                guard let self, let window = self.window else { return }
+                PopoverWindowFit.fit(window, toContentHeight: self.height)
             }
         }
     }
 
-    private static func needsFit(_ window: NSWindow, _ coordinator: Coordinator) -> Bool {
-        coordinator.height > 0 && abs(window.contentRect(forFrameRect: window.frame).height - coordinator.height) > 1
-    }
+    func makeNSView(context: Context) -> FitterView { FitterView() }
 
-    private static func fit(_ window: NSWindow, _ coordinator: Coordinator) {
-        guard needsFit(window, coordinator) else { return }
+    func updateNSView(_ view: FitterView, context: Context) { view.height = height }
+}
+
+enum PopoverWindowFit {
+    @MainActor
+    static func fit(_ window: NSWindow, toContentHeight height: CGFloat) {
         let content = window.contentRect(forFrameRect: window.frame)
-        let target = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: content.width, height: coordinator.height)).height
+        guard height > 0, abs(content.height - height) > 1 else { return }
+        let target = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: content.width, height: height)).height
         var frame = window.frame
         frame.origin.y = frame.maxY - target
         frame.size.height = target

@@ -148,4 +148,18 @@ struct LayoutTests {
             }
         }
     }
+
+    /// A window left at a taller page's height shrinks to the page, top edge fixed.
+    @Test func popoverWindowShrinksToItsPageUnderTheMenuBar() {
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 200, width: 400, height: 664),
+                              styleMask: .borderless, backing: .buffered, defer: true)
+        let top = window.frame.maxY
+        PopoverWindowFit.fit(window, toContentHeight: 360)
+        #expect(window.contentRect(forFrameRect: window.frame).height == 360)
+        #expect(window.frame.maxY == top)
+        #expect(window.frame.width == 400)
+
+        PopoverWindowFit.fit(window, toContentHeight: 0)
+        #expect(window.frame.height == 360)
+    }
 }

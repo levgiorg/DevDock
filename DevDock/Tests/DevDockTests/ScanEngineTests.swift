@@ -8,6 +8,7 @@ struct ScanEngineTests {
         var sockets = SocketScan()
         var usages: [pid_t: ProcUsage] = [:]
         var arguments: [pid_t: ProcArgs] = [:]
+        var executables: [pid_t: String] = [:]
         var reads: [pid_t: Int] = [:]
         var runtimes: [ContainerRuntime: RuntimeSnapshot] = [:]
         var containerQueries: [Set<ContainerRuntime>] = []
@@ -21,6 +22,7 @@ struct ScanEngineTests {
             },
             arguments: { [unowned self] in arguments[$0] },
             currentDirectory: { _ in NSTemporaryDirectory() },
+            executablePath: { [unowned self] in executables[$0] },
             containers: { [unowned self] wanted in
                 containerQueries.append(wanted)
                 return runtimes.filter { wanted.contains($0.key) }
@@ -109,6 +111,32 @@ struct ScanEngineTests {
         f.process(50, parent: 40)
         f.listen(50, port: 3002)
         #expect(Set(f.scan()[2].pauseTargets.keys) == [40, 50])
+    }
+
+    /// Agents start MCP servers directly, but run dev servers through a shell.
+    @Test func agentToolServersStayHiddenButAgentLaunchedDevServersShow() {
+        let f = Fixture()
+        // The native Claude Code binary is named after its version.
+        f.process(5, name: "2.1.345")
+        f.arguments[5] = ProcArgs(executablePath: "/Users/me/.local/bin/claude", arguments: ["claude"], environment: [:])
+        f.executables[5] = "/Users/me/.local/share/claude/versions/2.1.345"
+        f.process(10, parent: 5, name: "uv")
+        f.process(20, parent: 10, name: "python3")
+        f.listen(20, port: 8765)
+        // Its dashboard helper listens too, below the first listener.
+        f.process(25, parent: 20, name: "python3")
+        f.listen(25, port: 8766)
+        f.process(30, parent: 5, name: "zsh")
+        f.process(40, parent: 30, name: "npm")
+        f.process(50, parent: 40)
+        f.listen(50, port: 3000)
+        f.process(60, name: "codex")
+        f.process(70, parent: 60)
+        f.listen(70, port: 3001)
+        f.process(80, name: "Conductor")
+        f.process(90, parent: 80)
+        f.listen(90, port: 3002)
+        #expect(f.scan().map(\.port).sorted() == [3000, 3002])
     }
 
     @Test func sortsByUsageRecencyNameAndPort() {
