@@ -226,3 +226,39 @@ func makeFakeProc(t *testing.T, proc string, pid, ppid int, comm, state string, 
 	_ = os.Symlink("/usr/bin/"+comm, filepath.Join(base, "exe"))
 	_ = os.Symlink(dir, filepath.Join(base, "cwd"))
 }
+
+// Agents start MCP servers directly, but run dev servers through a shell.
+func TestAgentToolServersStayHidden(t *testing.T) {
+	proc := t.TempDir()
+	home := t.TempDir()
+	uid := uint32(os.Getuid())
+	_ = os.WriteFile(filepath.Join(proc, "stat"), []byte("cpu  100 0 100 800 0 0 0 0\nbtime 1700000000\n"), 0600)
+	_ = os.MkdirAll(filepath.Join(proc, "net"), 0700)
+	_ = os.WriteFile(filepath.Join(proc, "net", "tcp"), []byte(""), 0600)
+	_ = os.WriteFile(filepath.Join(proc, "net", "tcp6"), []byte(""), 0600)
+	workDir := filepath.Join(home, "repo")
+	_ = os.MkdirAll(workDir, 0700)
+
+	// The native Claude Code binary is named after its version.
+	makeFakeProc(t, proc, 500, 1, "2.1.345", "S", 1, 1024, "100", workDir, []string{"claude"}, nil)
+	_ = os.Remove(filepath.Join(proc, "500", "exe"))
+	_ = os.Symlink("/home/me/.local/share/claude/versions/2.1.345", filepath.Join(proc, "500", "exe"))
+	makeFakeProc(t, proc, 510, 500, "uv", "S", 1, 1024, "110", workDir, []string{"uv", "tool", "uvx", "serena"}, nil)
+	makeFakeProc(t, proc, 520, 510, "python3.12", "S", 1, 1024, "120", workDir, []string{"python", "serena"}, nil)
+	makeFakeProc(t, proc, 525, 520, "python3.12", "S", 1, 1024, "125", workDir, []string{"python", "-c", "dashboard"}, nil)
+	makeFakeProc(t, proc, 530, 500, "zsh", "S", 1, 1024, "130", workDir, []string{"zsh", "-c", "npm run dev"}, nil)
+	makeFakeProc(t, proc, 540, 530, "node", "S", 1, 1024, "140", workDir, []string{"node", "server.js"}, nil)
+	makeFakeProc(t, proc, 550, 1, "codex", "S", 1, 1024, "150", workDir, []string{"codex"}, nil)
+	makeFakeProc(t, proc, 560, 550, "node", "S", 1, 1024, "160", workDir, []string{"node", "mcp.js"}, nil)
+
+	raw := []Listener{
+		{Port: 24282, Address: "127.0.0.1", PID: 520, Name: "python3.12", Directory: workDir, StartTicks: "120"},
+		{Port: 24224, Address: "127.0.0.1", PID: 525, Name: "python3.12", Directory: workDir, StartTicks: "125"},
+		{Port: 3000, Address: "127.0.0.1", PID: 540, Name: "node", Directory: workDir, StartTicks: "140"},
+		{Port: 3001, Address: "127.0.0.1", PID: 560, Name: "node", Directory: workDir, StartTicks: "160"},
+	}
+	enriched, _ := NewHistoryTracker(home).Enrich(proc, uid, home, raw, time.Unix(1700000100, 0), EnrichOptions{MinPort: 1, MaxPort: 65535})
+	if len(enriched) != 1 || enriched[0].Port != 3000 {
+		t.Fatalf("expected only the shell-launched dev server, got %+v", enriched)
+	}
+}

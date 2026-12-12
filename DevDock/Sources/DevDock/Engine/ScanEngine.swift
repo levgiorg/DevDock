@@ -32,6 +32,10 @@ final class ScanEngine: @unchecked Sendable {
     private static let agentNames: Set<String> = ["claude", "codex", "Conductor"]
     /// Path fragments that identify an agent launched via a runtime like node.
     private static let agentPathMarkers = ["@anthropic-ai/claude-code", "com.conductor.app", "/codex/"]
+    /// Agents that start tool (MCP) servers as direct children. Their dev
+    /// servers go through a shell, so a server right below one is a tool.
+    private static let toolHostNames: Set<String> = ["claude", "codex"]
+    private static let toolHostPathMarkers = ["@anthropic-ai/claude-code", "/claude/versions/", "/codex/"]
 
     private let projects = ProjectResolver()
     private let agents = AgentSessionResolver()
@@ -147,6 +151,7 @@ final class ScanEngine: @unchecked Sendable {
                 && inspector.executablePath(listener.pid).map { !ProcessControl.isInfrastructure(executable: $0, name: listener.comm) } == true
             guard isKnown || isProjectExecutable else { continue }
 
+            if isAgentTool(listener, in: processes) { continue }
             let service = ownership.service(containing: listener.pid)
             let root = rootProcess(for: listener, in: processes, ownership: ownership, service: service)
             let tree = ownership.descendants(of: root.pid, service: service)
@@ -399,6 +404,28 @@ final class ScanEngine: @unchecked Sendable {
         guard let args = args(for: process) else { return false }
         let joined = ([args.executablePath] + args.arguments.prefix(3)).joined(separator: " ")
         return Self.agentPathMarkers.contains(where: joined.contains)
+    }
+
+    /// Whether only runtimes sit between this listener and an agent, with no shell.
+    private func isAgentTool(_ listener: ProcSnapshot, in processes: [pid_t: ProcSnapshot]) -> Bool {
+        var current = listener
+        var visited: Set<pid_t> = [listener.pid]
+        while current.ppid > 1, let parent = processes[current.ppid], visited.insert(parent.pid).inserted {
+            if isToolHost(parent) { return true }
+            guard Self.isAllowed(parent.comm, allowlist: Self.runners) else { return false }
+            current = parent
+        }
+        return false
+    }
+
+    /// The native Claude Code binary is named after its version, and its
+    /// launch path is often a symlink, so also check the resolved executable.
+    private func isToolHost(_ process: ProcSnapshot) -> Bool {
+        if Self.toolHostNames.contains(process.comm) { return true }
+        let args = args(for: process)
+        let joined = ([inspector.executablePath(process.pid), args?.executablePath].compactMap { $0 }
+                      + (args?.arguments.prefix(3) ?? [])).joined(separator: " ")
+        return Self.toolHostPathMarkers.contains(where: joined.contains)
     }
 
     /// Python distributions may report python3.12, python3.14, etc. Respect
